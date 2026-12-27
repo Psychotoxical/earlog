@@ -473,5 +473,12 @@ SQL);
         $db->exec('CREATE TABLE IF NOT EXISTS artist_pictures (id INTEGER PRIMARY KEY AUTOINCREMENT, artist_id INTEGER NOT NULL, file TEXT NOT NULL UNIQUE, source TEXT NOT NULL, user_id INTEGER REFERENCES users(id) ON DELETE SET NULL, width INTEGER NOT NULL DEFAULT 0, height INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)');
         $db->exec('CREATE INDEX IF NOT EXISTS idx_artist_pictures_artist ON artist_pictures(artist_id)');
         $db->exec('CREATE TABLE IF NOT EXISTS artist_picture_picks (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, artist_id INTEGER NOT NULL, picture_id INTEGER NOT NULL, PRIMARY KEY (user_id, artist_id))');
+        // A picture from Wikimedia Commons keeps its credit (JSON: author, licence, links), shown with it as the licence asks.
+        if (!in_array('credit', array_column($db->query('PRAGMA table_info(artist_pictures)')->fetchAll(), 'name'), true)) {
+            $db->exec('ALTER TABLE artist_pictures ADD COLUMN credit TEXT');
+        }
+        // The Commons pictures job (see artist_commons_run_batch): one row per artist looked at, for the MBID it was looked up with
+        // (a new MBID is looked up again), with the Commons file found, or none.
+        $db->exec('CREATE TABLE IF NOT EXISTS artist_commons (artist_id INTEGER PRIMARY KEY, mbid TEXT NOT NULL, checked_at INTEGER, attempts INTEGER NOT NULL DEFAULT 0, error TEXT, file TEXT)');
     }
 }

@@ -382,14 +382,14 @@ final class AccountExport
     {
         $out = [];
         $files = [];
-        foreach ($db->query('SELECT id, artist_id, file, source, user_id, created_at FROM artist_pictures ORDER BY id') as $r) {
+        foreach ($db->query('SELECT id, artist_id, file, source, user_id, created_at, credit FROM artist_pictures ORDER BY id') as $r) {
             $aid = (int)$r['artist_id'];
             $files[(int)$r['id']] = (string)$r['file'];
             if (!isset($artistIds[$aid]) || ArtistImages::galleryPath((string)$r['file'], true) === null) {
                 continue;
             }
             $out[$aid]['pictures'][] = ['file' => (string)$r['file'], 'source' => (string)$r['source'], 'created_at' => (int)$r['created_at'],
-                'mine' => $r['user_id'] !== null && (int)$r['user_id'] === $uid];
+                'mine' => $r['user_id'] !== null && (int)$r['user_id'] === $uid] + ($r['credit'] !== null ? ['credit' => json_decode((string)$r['credit'], true)] : []);
         }
         $q = $db->prepare('SELECT artist_id, picture_id FROM artist_picture_picks WHERE user_id = ?');
         $q->execute([$uid]);

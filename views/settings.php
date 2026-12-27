@@ -383,6 +383,7 @@ $artTabs = [
     'unmatched' => ['run' => [(int)($artistRetryStats['pending'] ?? 0), 'to look up with “Run”'], 'error' => [(int)($artistRetryStats['not_found'] ?? 0), 'not found']],
     'from-releases' => ['run' => [(int)$fromReleaseStats['pending'], 'to check with “Run”'], 'error' => [(int)$fromReleaseStats['nomatch'], 'not found']],
     'pictures' => $imagesOn ? ['run' => [(int)($imageStats['pending'] ?? 0), 'to look up with “Run”'], 'error' => [(int)$imageStats['errors'], 'errors']] : [],
+    'commons' => $imagesOn ? ['run' => [(int)($commonsStats['pending'] ?? 0), 'to look up with “Run”'], 'error' => [(int)($commonsStats['failed'] ?? 0), 'failed']] : [],
     'review' => ['review' => [(int)($artistStats['needs_review'] ?? 0), 'to review']],
 ];
 $auto = $autoStatus ?? ['on' => true, 'last' => null];
@@ -402,7 +403,7 @@ $auto = $autoStatus ?? ['on' => true, 'last' => null];
       <strong>Automatic lookups after each scrobble: <?= $auto['on'] ? 'On' : 'Off' ?></strong>
       <?php if ($auto['on']): ?>
       <span class="muted"> · <?= $auto['last'] !== null ? 'last ran ' . e($ago($auto['last'])) : 'not run yet (it runs after the next scrobble)' ?></span>
-      <span class="auto-what">Covers, release MBIDs, artist MBIDs and label logos<?= $imagesOn ? ', and the picture of the artist just played' : ' (artist pictures too, once they are switched on in Artists › Pictures)' ?>, a few seconds after each scrobble.</span>
+      <span class="auto-what">Covers, release MBIDs, artist MBIDs and label logos<?= $imagesOn ? ', the picture of the artist just played, and Commons pictures' : ' (artist pictures too, once they are switched on in Artists › Pictures)' ?>, a few seconds after each scrobble.</span>
       <?php else: ?>
       <span class="auto-what">This server sets <code>EARLOG_AUTO_METADATA=0</code>, so new scrobbles wait for the jobs below (or the command-line workers). Remove that setting from the server's environment and restart the web server to turn it back on.</span>
       <?php endif; ?>
@@ -568,7 +569,7 @@ $auto = $autoStatus ?? ['on' => true, 'last' => null];
       <span class="meta-section-totals" data-section-totals><?= $totals($artTabs) ?></span>
       <div class="meta-section-actions">
         <span class="muted small-text" data-run-all-status hidden></span>
-        <button class="button primary" type="button" data-run-all data-tip="Runs Lookup, Unmatched, From releases<?= $imagesOn ? ' and Pictures' : '' ?> one after the other, for what is waiting. What could not be found or failed is not tried again.">Run all waiting</button>
+        <button class="button primary" type="button" data-run-all data-tip="Runs Lookup, Unmatched, From releases<?= $imagesOn ? ', Pictures and Commons' : '' ?> one after the other, for what is waiting. What could not be found or failed is not tried again.">Run all waiting</button>
         <button class="button" type="button" data-stop-all hidden>Stop</button>
       </div>
     </div>
@@ -577,6 +578,7 @@ $auto = $autoStatus ?? ['on' => true, 'last' => null];
       <?= $subtab('metadata-artists-unmatched', 'Unmatched', $artTabs['unmatched']) ?>
       <?= $subtab('metadata-artists-from-releases', 'From releases', $artTabs['from-releases']) ?>
       <?= $subtab('metadata-artists-pictures', 'Pictures', $artTabs['pictures'], !$imagesOn) ?>
+      <?= $subtab('metadata-artists-commons', 'Commons', $artTabs['commons'], !$imagesOn) ?>
       <?= $subtab('metadata-artists-review', 'To review', $artTabs['review']) ?>
     </div>
 
@@ -711,13 +713,14 @@ $auto = $autoStatus ?? ['on' => true, 'last' => null];
       <label class="switch-row">
         <span class="switch-text">
           <strong>Artist images</strong>
-          <small>Pictures of artists from Deezer's public search, kept on this server. Only the artist's name is sent to Deezer, never anything about your account or your listening. Shared by all accounts.</small>
+          <small>Pictures of artists from Deezer's public search, and photos from Wikimedia Commons (the Commons tab), kept on this server. Only the artist's name is sent to Deezer, its MusicBrainz id to MusicBrainz and its Wikidata id to Wikimedia; never anything about your account or your listening. Shared by all accounts.</small>
         </span>
         <input class="switch" type="checkbox" name="artist_images_enabled" value="1" <?= $imagesOn ? 'checked' : '' ?>>
       </label>
       <details class="settings-more">
         <summary>How pictures are chosen</summary>
         <p>A picture is used only when Deezer's artist has exactly the same name (accents, "&amp;"/"and" and a leading "The" are ignored); otherwise there is none, never a guess. Pages never contact Deezer: they only show what is already stored. Pictures are fetched by the job above and, for the artist of each new scrobble, by the automatic lookups. Deezer's own API terms apply.</p>
+        <p>A photo from Wikimedia Commons is the one the artist's Wikidata page shows. It joins the artist's pictures with its author and licence, which show under the artist's name whenever it is the picture shown. It shows when the artist has no Deezer picture, or when an account picks it. A picture far from square (a logo, a banner) is not used.</p>
       </details>
       <div class="field-row">
         <div class="field">
@@ -735,6 +738,44 @@ $auto = $autoStatus ?? ['on' => true, 'last' => null];
         <button class="button primary" type="submit">Save artist image settings</button>
       </div>
     </form>
+    </div>
+
+    <div class="subpane" id="metadata-artists-commons" role="tabpanel" aria-labelledby="metadata-artists-commons-tab" data-subpane<?= $imagesOn ? ' data-run-stat="pending" data-error-stat="failed"' : '' ?>>
+    <?php if ($imagesOn): ?>
+    <div class="job batch-panel" data-batch-url="/settings/artist-commons-batch" data-csrf="<?= e(csrf_token()) ?>" data-job-name="Commons pictures">
+      <div class="job-head">
+        <div class="job-text">
+          <strong class="job-name">Commons pictures</strong>
+          <span class="job-desc">Looks for a photo of each artist on Wikimedia Commons (through its MusicBrainz and Wikidata pages) and adds it to the artist&rsquo;s pictures, with its author and licence. It shows when there is no Deezer picture, or when you pick it. Artists without a MusicBrainz id are skipped.</span>
+          <span class="job-stats">
+            <span><b data-stat="found"><?= $n($commonsStats['found'] ?? 0) ?></b> pictures</span>
+            <span><b data-stat="done"><?= $n($commonsStats['done'] ?? 0) ?></b> checked</span>
+            <span><b data-stat="pending"><?= $n($commonsStats['pending'] ?? 0) ?></b> to look up with &ldquo;Run&rdquo;</span>
+            <span><b data-stat="failed"><?= $n($commonsStats['failed'] ?? 0) ?></b> failed</span>
+          </span>
+        </div>
+        <div class="button-group job-actions" role="group" aria-label="Commons pictures">
+          <button class="button" type="button" data-action="run">Run</button>
+          <button class="button" type="button" data-action="resume" hidden>Resume</button>
+          <button class="button" type="button" data-action="stop" hidden>Stop</button>
+          <button class="button" type="button" data-action="retry" data-stat-key="failed" <?= (int)($commonsStats['failed'] ?? 0) > 0 ? '' : 'hidden' ?>>Retry failed</button>
+          <button class="button" type="button" data-action="hide" hidden>Hide log</button>
+        </div>
+      </div>
+      <div class="batch-status muted small-text" role="status" aria-live="polite" hidden></div>
+      <progress class="batch-progress" hidden></progress>
+      <div class="batch-log" role="log" hidden></div>
+    </div>
+    <?php else: ?>
+    <div class="job is-off">
+      <div class="job-head">
+        <div class="job-text">
+          <strong class="job-name">Commons pictures</strong>
+          <span class="job-desc">Off. Switch artist images on in Pictures to look for photos on Wikimedia Commons too.</span>
+        </div>
+      </div>
+    </div>
+    <?php endif; ?>
     </div>
 
     <div class="subpane" id="metadata-artists-review" role="tabpanel" aria-labelledby="metadata-artists-review-tab" data-subpane data-review-stat="needs_review">

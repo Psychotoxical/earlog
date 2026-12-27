@@ -32,6 +32,7 @@ $items = $gallery['items'] ?? [];
                         <figcaption>
                             <?php if ($it['shown']): ?><span class="gallery-badge">Shown</span><?php endif; ?>
                             <span class="small-text"><?= e($it['label']) ?><?= $it['by'] !== null ? ' · by ' . e($it['by']) : '' ?></span>
+                            <?php if (!empty($it['credit'])): ?><?= picture_credit($it['credit'], 'muted small-text') ?><?php endif; ?>
                             <span class="muted small-text"><?= !empty($it['size']) ? e($it['size']) . ' px · ' : '' ?><?= (int)$it['picks'] ?> pick<?= (int)$it['picks'] === 1 ? '' : 's' ?></span>
                             <span class="gallery-actions">
                                 <?php if ($it['mine']): ?>

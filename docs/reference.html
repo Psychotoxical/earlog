@@ -61,8 +61,9 @@ EARLOG_LOGIN_PATH = /my-door</code></pre>
 <table>
   <thead><tr><th>Variable</th><th>What it does</th><th>Default</th></tr></thead>
   <tbody>
-    <tr><td><code>EARLOG_CONTACT</code></td><td class="wrap">An e-mail or URL sent to MusicBrainz with every request, as it asks. It identifies whoever runs
-      the server, never a user. Until it is set, Settings › Metadata shows a reminder.</td><td class="wrap"><code>self-hosted scrobbler</code></td></tr>
+    <tr><td><code>EARLOG_CONTACT</code></td><td class="wrap">An e-mail or URL sent to MusicBrainz and Wikimedia with every request, as they ask. It identifies whoever runs
+      the server, never a user. Until it is set, Settings › Metadata shows a reminder.</td><td class="wrap"><code>self-hosted scrobbler</code> (to Wikimedia,
+      which refuses requests without a contact: Earlog&rsquo;s GitHub address)</td></tr>
     <tr><td><code>EARLOG_MUSICBRAINZ_URL</code></td><td class="wrap">The address of your own MusicBrainz mirror, such as
       <code>http://192.168.1.20:5000</code>, used instead of musicbrainz.org and without the one-request-per-second pace. See
       <a href="metadata.html#mirror">Using a MusicBrainz mirror</a>.</td><td class="wrap">musicbrainz.org</td></tr>
@@ -147,7 +148,7 @@ EARLOG_LOGIN_PATH = /my-door</code></pre>
     <tr><td><code>earlog.sqlite</code></td><td class="wrap">The database. With <code>-wal</code> and <code>-shm</code> next to it while the server runs.</td></tr>
     <tr><td><code>artwork/</code></td><td class="wrap">Covers from the Cover Art Archive; <code>artwork/full/</code> their large versions (older covers get theirs the first time one is
       opened larger); <code>artwork/custom/</code> those added by hand.</td></tr>
-    <tr><td><code>artist-images/</code></td><td class="wrap">Artist pictures, from Deezer or added by hand. <code>meta/</code> holds what
+    <tr><td><code>artist-images/</code></td><td class="wrap">Artist pictures, from Deezer, from Wikimedia Commons or added by hand. <code>meta/</code> holds what
       was found for each artist, gathered in <code>meta/index.json</code> (rebuilt when deleted).</td></tr>
     <tr><td><code>backups/</code></td><td>The copies made by <code>backup.php</code>.</td></tr>
     <tr><td><code>exports/</code></td><td>Exports waiting for download, for 24 hours.</td></tr>

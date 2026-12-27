@@ -26,6 +26,8 @@ use Throwable;
 final class ArtistImages
 {
     public const METHOD = 'deezer-v1';
+    /** How a gallery picture came: added by hand (upload, link, Deezer suggestion) or found by the Commons job. */
+    public const SOURCES = ['upload', 'url', 'deezer', 'commons'];
     public const NONE_TTL = 15552000;        // 180 days
     public const ERROR_GIVE_UP = 5;
     public const MAX_ERROR_DAYS = 14;
@@ -287,8 +289,14 @@ final class ArtistImages
         }
         $rows = [];
         $by = [];
-        foreach ($db->query('SELECT p.id, p.artist_id, p.file, p.source, p.user_id, p.width, p.height, p.created_at, a.name, u.username
+        $hidden = [];
+        $commonsOn = self::settings($db)['enabled'];   // pictures found by the Commons job show only while artist images are on, like Deezer's
+        foreach ($db->query('SELECT p.id, p.artist_id, p.file, p.source, p.user_id, p.width, p.height, p.created_at, p.credit, a.name, u.username
                              FROM artist_pictures p LEFT JOIN artists a ON a.id = p.artist_id LEFT JOIN users u ON u.id = p.user_id ORDER BY p.id') as $r) {
+            if ($r['source'] === 'commons' && !$commonsOn) {
+                $hidden[(int)$r['artist_id']][] = (int)$r['id'];   // still a valid pick (an import keeps it), shown again once artist images are on
+                continue;
+            }
             $id = (int)$r['id'];
             $aid = (int)$r['artist_id'];
             $r['id'] = $id;
@@ -318,13 +326,13 @@ final class ArtistImages
             }
         }
 
-        return self::$g = ['rows' => $rows, 'by' => $by, 'counts' => $counts, 'deezer' => $deezer, 'picks' => $picks];
+        return self::$g = ['rows' => $rows, 'by' => $by, 'hidden' => $hidden, 'counts' => $counts, 'deezer' => $deezer, 'picks' => $picks];
     }
 
     /**
-     * What an artist shows: the viewer's pick; else the most picked picture (ties: the newest, so a picture just added shows); the
-     * Deezer picture when it has more picks than any, or when there is no gallery picture. Returns a gallery row, 'deezer', or null
-     * (no gallery picture: Deezer as always).
+     * What an artist shows: the viewer's pick; else the most picked picture. On a tie: a picture added by hand (the newest, so a
+     * picture just added shows), then the Deezer picture, then the one from Wikimedia Commons (so Commons shows only when there is
+     * no Deezer picture, or when accounts picked it). Returns a gallery row, 'deezer', or null (no gallery picture: Deezer as always).
      *
      * @return array<string,mixed>|string|null
      */
@@ -342,18 +350,20 @@ final class ArtistImages
         if ($ids === []) {
             return null;
         }
+        // Ranked by [picks, kind (2 by hand, 1 Deezer, 0 Commons), id]
         $best = null;
+        $bestRank = null;
+        if ($deezerAvailable) {
+            [$best, $bestRank] = ['deezer', [$g['deezer'][$aid] ?? 0, 1, 0]];
+        }
         foreach ($ids as $id) {
-            $n = $g['counts'][$id] ?? 0;
-            if ($best === null || $n > ($g['counts'][$best] ?? 0) || ($n === ($g['counts'][$best] ?? 0) && $id > $best)) {
-                $best = $id;
+            $rank = [$g['counts'][$id] ?? 0, $g['rows'][$id]['source'] === 'commons' ? 0 : 2, $id];
+            if ($bestRank === null || $rank > $bestRank) {
+                [$best, $bestRank] = [$id, $rank];
             }
         }
-        if ($deezerAvailable && ($g['deezer'][$aid] ?? 0) > ($g['counts'][$best] ?? 0)) {
-            return 'deezer';
-        }
 
-        return $g['rows'][$best];
+        return $best === 'deezer' ? 'deezer' : $g['rows'][$best];
     }
 
     /** The artist a name-only caller means, when exactly one artist of that name has gallery pictures (namesakes: none). */
@@ -429,11 +439,29 @@ final class ArtistImages
     }
 
     /**
+     * The credit of a Commons picture (author, licence, links), as stored, or null.
+     *
+     * @param array<string,mixed> $row
+     * @return array{author:string,license:string,license_url:string,page:string}|null
+     */
+    private static function credit(array $row): ?array
+    {
+        $c = is_string($row['credit'] ?? null) ? json_decode($row['credit'], true) : null;
+        if (!is_array($c) || !preg_match('#^https://commons\.wikimedia\.org/#', (string)($c['page'] ?? ''))) {
+            return null;
+        }
+        $url = (string)($c['license_url'] ?? '');
+
+        return ['author' => (string)($c['author'] ?? ''), 'license' => (string)($c['license'] ?? ''),
+            'license_url' => preg_match('#^https?://#', $url) ? $url : '', 'page' => (string)$c['page']];
+    }
+
+    /**
      * Every picture of an artist for the zoom window, the one shown first, then the others as the gallery window lists them (the
      * Deezer picture, then the pictures added by hand, newest first). Each: small and large URL, its id for a pick ("deezer" or the
-     * gallery id) and whether it is the viewer's own pick.
+     * gallery id), whether it is the viewer's own pick, and the credit of a Commons picture (shown under it).
      *
-     * @return list<array{thumb:string,full:string,id:string,mine:bool}>
+     * @return list<array{thumb:string,full:string,id:string,mine:bool,credit?:array}>
      */
     public static function zoomSet(PDO $db, string $name, int $artistId): array
     {
@@ -453,7 +481,7 @@ final class ArtistImages
         }
         foreach (array_reverse($g['by'][$artistId] ?? []) as $id) {
             $url = self::galleryUrl($g['rows'][$id]);
-            $item = ['thumb' => $url, 'full' => $url . '/full', 'id' => (string)$id, 'mine' => $pick === $id];
+            $item = ['thumb' => $url, 'full' => $url . '/full', 'id' => (string)$id, 'mine' => $pick === $id] + (self::credit($g['rows'][$id]) !== null ? ['credit' => self::credit($g['rows'][$id])] : []);
             if (is_array($shown) && (int)$shown['id'] === $id) {
                 $first[] = $item;
             } else {
@@ -484,8 +512,8 @@ final class ArtistImages
         }
         foreach (array_reverse($g['by'][$artistId] ?? []) as $id) {
             $r = $g['rows'][$id];
-            $via = ['upload' => 'Uploaded', 'url' => 'From a link', 'deezer' => 'Deezer suggestion'][(string)$r['source']] ?? 'Added by hand';
-            $items[] = ['id' => $id, 'thumb' => self::galleryUrl($r), 'full' => self::galleryUrl($r) . '/full', 'label' => $via . ', ' . date('M j, Y', (int)$r['created_at']),
+            $via = ['upload' => 'Uploaded', 'url' => 'From a link', 'deezer' => 'Deezer suggestion', 'commons' => 'From Wikimedia Commons'][(string)$r['source']] ?? 'Added by hand';
+            $items[] = ['credit' => self::credit($r), 'id' => $id, 'thumb' => self::galleryUrl($r), 'full' => self::galleryUrl($r) . '/full', 'label' => $via . ', ' . date('M j, Y', (int)$r['created_at']),
                 'by' => $r['user_id'] === null ? null : ($r['user_id'] === $uid ? 'you' : (string)$r['username']),
                 'picks' => $g['counts'][$id] ?? 0, 'mine' => $pick === $id, 'shown' => is_array($shown) && (int)$shown['id'] === $id,
                 'removable' => $r['user_id'] === null || $r['user_id'] === $uid, 'size' => (int)$r['width'] . ' × ' . (int)$r['height']];
@@ -499,7 +527,7 @@ final class ArtistImages
      *
      * @return array{id:int,bytes:int}
      */
-    public static function addPicture(PDO $db, int $artistId, ?int $uid, string $bytes, string $source): array
+    public static function addPicture(PDO $db, int $artistId, ?int $uid, string $bytes, string $source, ?array $credit = null): array
     {
         if (extension_loaded('gd')) {
             $img = Artwork::process($bytes);
@@ -518,8 +546,9 @@ final class ArtistImages
                 throw new RuntimeException('could not write the picture file (is storage/artist-images writable?)');
             }
         }
-        $db->prepare('INSERT INTO artist_pictures (artist_id, file, source, user_id, width, height, created_at) VALUES (?,?,?,?,?,?,?)')
-           ->execute([$artistId, $file, in_array($source, ['upload', 'url', 'deezer'], true) ? $source : 'upload', $uid, $w, $h, time()]);
+        $db->prepare('INSERT INTO artist_pictures (artist_id, file, source, user_id, width, height, created_at, credit) VALUES (?,?,?,?,?,?,?,?)')
+           ->execute([$artistId, $file, in_array($source, self::SOURCES, true) ? $source : 'upload', $uid, $w, $h, time(),
+               $credit !== null ? json_encode($credit, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null]);
         $id = (int)$db->lastInsertId();
         self::$g = null;   // read again with the new picture
         if ($uid !== null) {
@@ -535,7 +564,7 @@ final class ArtistImages
         if ($pictureId === null) {
             $db->prepare('DELETE FROM artist_picture_picks WHERE user_id = ? AND artist_id = ?')->execute([$uid, $artistId]);
         } else {
-            if ($pictureId > 0 && !in_array($pictureId, self::gallery($db)['by'][$artistId] ?? [], true)) {
+            if ($pictureId > 0 && !in_array($pictureId, array_merge(self::gallery($db)['by'][$artistId] ?? [], self::gallery($db)['hidden'][$artistId] ?? []), true)) {
                 throw new RuntimeException('That picture is not one of this artist\'s.');
             }
             $db->prepare('INSERT INTO artist_picture_picks (user_id, artist_id, picture_id) VALUES (?,?,?) ON CONFLICT(user_id, artist_id) DO UPDATE SET picture_id = excluded.picture_id')

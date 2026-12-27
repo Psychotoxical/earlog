@@ -298,6 +298,21 @@ function page(string $title, string $view, array $data = []): void {
 }
 
 /** Link targets for entities; null when the row has no id (it then renders as plain text). */
+/**
+ * The credit of a picture from Wikimedia Commons, as its licence asks: "Photo: <author> · <licence> · Wikimedia Commons", the author
+ * linking to the file's page on Commons and the licence to its text. Empty for no credit.
+ * @param array{author:string,license:string,license_url:string,page:string}|null $c
+ */
+function picture_credit(?array $c, string $class = ''): string {
+    if ($c === null) return '';
+    $author = $c['author'] !== '' ? $c['author'] : 'unknown author';
+    $license = $c['license'] === '' ? '' : ($c['license_url'] !== ''
+        ? ' · <a href="' . e($c['license_url']) . '" target="_blank" rel="noopener noreferrer">' . e($c['license']) . '</a>'
+        : ' · ' . e($c['license']));
+    return '<span class="picture-credit' . ($class !== '' ? ' ' . e($class) : '') . '">Photo: <a href="' . e($c['page']) . '" target="_blank" rel="noopener noreferrer" title="' . e($author) . ' on Wikimedia Commons">'
+        . e($author) . '</a>' . $license . ' · Wikimedia Commons</span>';
+}
+
 function artist_href(?int $id, ?string $name): ?string {
     return $id ? purl('/artist/' . $id . slug_tail($name)) : null;
 }
@@ -744,7 +759,7 @@ function zoom_url(string $url): string {
  * button in the window posts the shown picture's id (the artist's pick route), or '' for no button.
  */
 function zoomable_img(string $url, string $label, array $set = [], string $pickUrl = ''): string {
-    $more = count($set) > 1 ? ' data-zoom-set="' . e((string)json_encode(array_values($set), JSON_UNESCAPED_SLASHES)) . '"' : '';
+    $more = count($set) > 1 || !empty($set[0]['credit']) ? ' data-zoom-set="' . e((string)json_encode(array_values($set), JSON_UNESCAPED_SLASHES)) . '"' : '';   // (one picture: for its credit)
     if ($more !== '' && $pickUrl !== '') {
         $more .= ' data-zoom-pick="' . e($pickUrl) . '" data-zoom-csrf="' . e(csrf_token()) . '"';
     }

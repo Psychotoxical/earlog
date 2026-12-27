@@ -14,6 +14,9 @@ declare(strict_types=1);
 /* ---- Batched metadata workers (driven by the JS on the Settings page) ---- */
 // MusicBrainz asks for an identifying User-Agent with a way to reach you; a browser one gets throttled harder. Set EARLOG_CONTACT to an e-mail or URL.
 define('MB_USER_AGENT', 'Earlog/' . \App\Config::VERSION . ' ( ' . (\App\Config::env('CONTACT') ?: 'self-hosted scrobbler') . ' )');
+// Wikimedia (Wikidata, Commons) answers HTTP 429 to every request whose User-Agent has no way to reach anyone: without EARLOG_CONTACT,
+// the project's page stands in.
+define('WIKIMEDIA_USER_AGENT', 'Earlog/' . \App\Config::VERSION . ' ( ' . (\App\Config::env('CONTACT') ?: 'https://github.com/damsmcfly/earlog; self-hosted scrobbler') . ' )');
 const BATCH_TIME_BUDGET = 12.0;    // seconds after which a request stops starting new work
 const BATCH_HARD_DEADLINE = 25.0;  // no single HTTP call is allowed to run past this (keeps us inside host limits)
 const MB_MIN_INTERVAL = 1.05;      // seconds between the STARTS of two MusicBrainz requests
@@ -69,6 +72,7 @@ function batch_http_get(string $url, int $timeout = 15, bool $follow = false, ?C
     $ch = $reuse ?? curl_init();
     if ($reuse !== null) curl_reset($ch);
     curl_setopt_array($ch, [CURLOPT_URL => $url] + batch_curl_opts($t, $follow));
+    if (preg_match('#^https://([a-z0-9-]+\.)*(wikidata|wikimedia)\.org/#i', $url) === 1) curl_setopt($ch, CURLOPT_USERAGENT, WIKIMEDIA_USER_AGENT);
     $r = batch_curl_result($ch, curl_exec($ch));
     if ($r['status'] === 429 || $r['status'] === 503) {
         throw new UpstreamThrottled((string)parse_url($url, PHP_URL_HOST) . ' answered HTTP ' . $r['status']);
@@ -500,6 +504,154 @@ function label_logo_fail(PDO $db, int $id, int $attempts, string $message, bool 
     $db->prepare('UPDATE labels SET logo_attempts = ?, logo_error = ? WHERE id = ?')->execute([$attempt, $msg, $id]);
     $state = $attempt >= LABEL_LOGO_ATTEMPTS ? 'marked failed' : 'will retry';
     $lines[] = ['level' => 'error', 'label' => $name, 'href' => $href, 'text' => ': ' . $msg . ' (' . ($permanent ? 'permanent, marked failed' : 'attempt ' . $attempt . '/' . LABEL_LOGO_ATTEMPTS . ', ' . $state) . ')'];
+    return 1;
+}
+
+/**
+ * The picture of an artist on Wikimedia Commons, as MusicBrainz and Wikidata link it: the artist's Wikidata item (MusicBrainz
+ * url-rels), its "image" (P18, a Commons file), then the file's size, author and licence from the Commons API, and a copy at most
+ * 1000 px wide. One MusicBrainz request (paced), then two Wikimedia requests and the download. A picture far from square (a logo,
+ * a banner) or too small is not used.
+ * @return array{none:string}|array{bytes:string,file:string,credit:array{author:string,license:string,license_url:string,page:string,file:string,qid:string}}
+ */
+function artist_commons_picture(string $mbid): array {
+    if (!preg_match('/^[a-f0-9-]{36}$/', $mbid)) throw new PermanentFailure('Invalid artist MBID.');
+    $r = mb_get('https://musicbrainz.org/ws/2/artist/' . rawurlencode($mbid) . '?inc=url-rels&fmt=json');
+    if ($r['status'] === 404 || $r['status'] === 400) throw new PermanentFailure('MusicBrainz HTTP ' . $r['status'] . ': artist not found (merged or deleted?).');
+    if ($r['body'] === false || $r['status'] !== 200) throw new RuntimeException($r['error'] ?: 'MusicBrainz HTTP ' . $r['status']);
+    $data = json_decode((string)$r['body'], true);
+    if (!is_array($data)) throw new RuntimeException('MusicBrainz returned an unexpected payload.');
+    $qid = null;
+    foreach (($data['relations'] ?? []) as $rel) {
+        if (($rel['type'] ?? '') === 'wikidata' && preg_match('#wikidata\.org/wiki/(Q\d+)#', (string)($rel['url']['resource'] ?? ''), $m)) { $qid = $m[1]; break; }
+    }
+    if ($qid === null) return ['none' => 'no Wikidata link on MusicBrainz'];
+
+    $w = batch_http_get('https://www.wikidata.org/w/api.php?' . http_build_query(['action' => 'wbgetclaims', 'entity' => $qid, 'property' => 'P18', 'format' => 'json']), 15, true);
+    if ($w['body'] === false || $w['status'] !== 200) throw new RuntimeException('Wikidata HTTP ' . $w['status'] . ($w['error'] ? ' (' . $w['error'] . ')' : ''));
+    $claims = json_decode((string)$w['body'], true);
+    if (!is_array($claims) || isset($claims['error'])) throw new RuntimeException('Wikidata: ' . (string)($claims['error']['info'] ?? 'unexpected answer'));
+    $file = null;
+    foreach (($claims['claims']['P18'] ?? []) as $claim) {
+        $v = $claim['mainsnak']['datavalue']['value'] ?? null;
+        if (is_string($v) && $v !== '' && ($claim['rank'] ?? '') !== 'deprecated') {
+            $file = $v;
+            if (($claim['rank'] ?? '') === 'preferred') break;
+        }
+    }
+    if ($file === null) return ['none' => 'no picture on Wikidata (' . $qid . ')'];
+
+    $api = 'https://commons.wikimedia.org/w/api.php?' . http_build_query(['action' => 'query', 'titles' => 'File:' . $file, 'prop' => 'imageinfo',
+        'iiprop' => 'url|size|extmetadata', 'iiextmetadatafilter' => 'Artist|LicenseShortName|LicenseUrl', 'iiurlwidth' => 1000, 'format' => 'json', 'formatversion' => 2]);
+    $c = batch_http_get($api, 15, true);
+    if ($c['body'] === false || $c['status'] !== 200) throw new RuntimeException('Wikimedia Commons HTTP ' . $c['status'] . ($c['error'] ? ' (' . $c['error'] . ')' : ''));
+    $info = json_decode((string)$c['body'], true)['query']['pages'][0]['imageinfo'][0] ?? null;
+    $url = (string)($info['thumburl'] ?? $info['url'] ?? '');
+    if (!is_array($info) || !preg_match('#^https://[a-z.]*wikimedia\.org/#', $url)) return ['none' => 'Wikimedia Commons has no file "' . $file . '"'];
+    $width = (int)($info['width'] ?? 0); $height = (int)($info['height'] ?? 0);
+    if (max($width, $height) > 2.2 * min($width, $height)) return ['none' => 'the picture on Commons is far from square (' . $width . ' × ' . $height . '), more likely a logo or a banner'];
+    if (min($width, $height) < 200) return ['none' => 'the picture on Commons is too small (' . $width . ' × ' . $height . ')'];
+    $meta = $info['extmetadata'] ?? [];
+    $text = static fn(string $k, int $max): string => mb_substr(trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string)($meta[$k]['value'] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8'))), 0, $max);
+    $page = (string)($info['descriptionurl'] ?? '');
+    if (!preg_match('#^https://commons\.wikimedia\.org/#', $page)) $page = 'https://commons.wikimedia.org/wiki/File:' . rawurlencode(str_replace(' ', '_', $file));
+
+    $img = batch_http_get($url, 20, true);
+    if ($img['body'] === false || $img['status'] !== 200) throw new RuntimeException('Wikimedia Commons HTTP ' . $img['status'] . ' for ' . $file);
+    return ['bytes' => (string)$img['body'], 'file' => $file, 'credit' => ['author' => $text('Artist', 200), 'license' => $text('LicenseShortName', 60),
+        'license_url' => $text('LicenseUrl', 300), 'page' => $page, 'file' => $file, 'qid' => $qid]];
+}
+
+/**
+ * Artists whose Commons picture was never looked for with their current MBID (combined credits "A & B" and hidden artists are not),
+ * unless that failed ARTIST_COMMONS_ATTEMPTS times. After $cursor (artists.id).
+ */
+const ARTIST_COMMONS_ATTEMPTS = 5;
+function artist_commons_pending_sql(PDO $db): string {
+    return "SELECT a.id AS rid, lower(a.mbid) AS mbid, a.name AS title, COALESCE(c.attempts, 0) AS attempts, c.mbid AS checked_mbid
+            FROM artists a LEFT JOIN artist_commons c ON c.artist_id = a.id
+            WHERE a.mbid IS NOT NULL AND a.mbid <> '' AND a.id NOT IN (SELECT artist_id FROM artist_credits) AND " . \App\Services\Merger::notHiddenSql($db, 'a.id') . "
+              AND (c.artist_id IS NULL OR c.mbid <> lower(a.mbid) OR (c.checked_at IS NULL AND c.attempts < " . ARTIST_COMMONS_ATTEMPTS . "))
+              AND a.id > CAST(? AS INTEGER) ORDER BY a.id";
+}
+
+/** @return array{done:int,found:int,pending:int,failed:int} */
+function artist_commons_stats(PDO $db): array {
+    $done = (int)$db->query("SELECT COUNT(*) FROM artist_commons c JOIN artists a ON a.id = c.artist_id WHERE c.checked_at IS NOT NULL AND c.mbid = lower(a.mbid)")->fetchColumn();
+    $found = (int)$db->query("SELECT COUNT(DISTINCT artist_id) FROM artist_pictures WHERE source = 'commons'")->fetchColumn();
+    $failed = (int)$db->query('SELECT COUNT(*) FROM artist_commons c JOIN artists a ON a.id = c.artist_id WHERE c.checked_at IS NULL AND c.mbid = lower(a.mbid) AND c.attempts >= ' . ARTIST_COMMONS_ATTEMPTS)->fetchColumn();
+    $q = $db->prepare('SELECT COUNT(*) FROM (' . artist_commons_pending_sql($db) . ')');
+    $q->execute([0]);
+    return ['done' => $done, 'found' => $found, 'pending' => (int)$q->fetchColumn(), 'failed' => $failed];
+}
+
+/**
+ * Looks for the picture of artists on Wikimedia Commons and adds it to their gallery, with its credit (paced: one MusicBrainz
+ * request each), within the time budget. It shows when the artist has no Deezer picture, or when an account picks it. When an
+ * artist's MBID changed, the Commons picture found with the old one is removed first.
+ * @param list<array{rid:int|string,mbid:string,title:?string,attempts:int|string,checked_mbid:?string}> $artists
+ * @return array{lines:list<array>,ok:int,failed:int,backoff:bool,cursor:?int}
+ */
+function artist_commons_run_batch(PDO $db, array $artists): array {
+    $lines = []; $ok = 0; $failed = 0; $backoff = false; $cursor = null;
+    foreach (array_values($artists) as $i => $a) {
+        if ($i > 0 && batch_elapsed() > batch_limits()['budget'] - 1.5) break;
+        $id = (int)$a['rid'];
+        $mbid = (string)$a['mbid'];
+        $href = purl('/artist/' . $id . slug_tail((string)($a['title'] ?? '')));
+        $name = (string)($a['title'] ?? '') !== '' ? (string)$a['title'] : $mbid;
+        $attempts = $a['checked_mbid'] !== null && $a['checked_mbid'] !== $mbid ? 0 : (int)$a['attempts'];
+        try {
+            $found = artist_commons_picture($mbid);
+            $q = $db->prepare("SELECT id, credit FROM artist_pictures WHERE artist_id = ? AND source = 'commons'");
+            $q->execute([$id]);
+            $have = $q->fetchAll(PDO::FETCH_KEY_PAIR);
+            $q->closeCursor();
+            $same = false;
+            foreach ($have as $pid => $credit) {
+                if (isset($found['file']) && (json_decode((string)$credit, true)['file'] ?? null) === $found['file']) { $same = true; continue; }
+                if ($a['checked_mbid'] !== null && $a['checked_mbid'] !== $mbid) \App\Services\ArtistImages::removeGalleryPicture($db, (int)$pid, 0);   // found with the old MBID
+            }
+            if (isset($found['none'])) {
+                $text = ': ' . $found['none'];
+            } elseif ($same) {
+                $text = ': has this Commons picture already (' . $found['file'] . ')';
+            } else {
+                \App\Services\ArtistImages::addPicture($db, $id, null, $found['bytes'], 'commons', $found['credit']);
+                $text = ': picture found (' . $found['file'] . ($found['credit']['license'] !== '' ? ', ' . $found['credit']['license'] : '') . ')';
+            }
+            $db->prepare('INSERT INTO artist_commons (artist_id, mbid, checked_at, attempts, error, file) VALUES (?, ?, ?, 0, NULL, ?)
+                          ON CONFLICT(artist_id) DO UPDATE SET mbid = excluded.mbid, checked_at = excluded.checked_at, attempts = 0, error = NULL, file = excluded.file')
+               ->execute([$id, $mbid, time(), $found['file'] ?? null]);
+            $ok++;
+            $lines[] = ['level' => isset($found['none']) ? 'info' : 'ok', 'label' => $name, 'href' => $href, 'text' => $text];
+        } catch (UpstreamThrottled $e) {
+            $backoff = true;
+            $lines[] = ['level' => 'warn', 'text' => 'Upstream rate limit (' . $e->getMessage() . '). Pausing; ' . $name . ' was not counted as a failure.'];
+            break;
+        } catch (DeadlineReached $e) {
+            if ($i > 0) {
+                $lines[] = ['level' => 'info', 'text' => 'Time limit for this request reached; continuing in the next one.'];
+                break;
+            }
+            $failed += artist_commons_fail($db, $id, $mbid, $attempts, 'Answered too slowly (time limit of the request reached); try again later', false, $name, $href, $lines);
+        } catch (Throwable $e) {
+            $failed += artist_commons_fail($db, $id, $mbid, $attempts, $e->getMessage(), $e instanceof PermanentFailure, $name, $href, $lines);
+        }
+        $cursor = $id;
+    }
+    return ['lines' => $lines, 'ok' => $ok, 'failed' => $failed, 'backoff' => $backoff, 'cursor' => $cursor];
+}
+
+/** Counts a failed attempt at an artist's Commons picture (given up on after ARTIST_COMMONS_ATTEMPTS, or at once when permanent). @return int 1 */
+function artist_commons_fail(PDO $db, int $id, string $mbid, int $attempts, string $message, bool $permanent, string $name, string $href, array &$lines): int {
+    $attempt = $permanent ? ARTIST_COMMONS_ATTEMPTS : $attempts + 1;
+    $msg = substr($message, 0, 1000);
+    $db->prepare('INSERT INTO artist_commons (artist_id, mbid, checked_at, attempts, error, file) VALUES (?, ?, NULL, ?, ?, NULL)
+                  ON CONFLICT(artist_id) DO UPDATE SET mbid = excluded.mbid, checked_at = NULL, attempts = excluded.attempts, error = excluded.error')
+       ->execute([$id, $mbid, $attempt, $msg]);
+    $state = $attempt >= ARTIST_COMMONS_ATTEMPTS ? 'marked failed' : 'will retry';
+    $lines[] = ['level' => 'error', 'label' => $name, 'href' => $href, 'text' => ': ' . $msg . ' (' . ($permanent ? 'permanent, marked failed' : 'attempt ' . $attempt . '/' . ARTIST_COMMONS_ATTEMPTS . ', ' . $state) . ')'];
     return 1;
 }
 
@@ -1565,7 +1717,15 @@ function auto_metadata_tick(PDO $db): void {
     $hasLogos = (bool)$q->fetch();   // label logos never looked for: last, a few at a time
     $q->closeCursor();
 
-    if (!$hasJobs && !$hasArtists && !$hasReleases && !$hasNow && !$hasLogos) return;
+    $hasCommons = false;   // artist pictures from Wikimedia Commons, when artist images are on: after the logos, a few at a time
+    if (\App\Services\ArtistImages::settings($db)['enabled']) {
+        $q = $db->prepare(artist_commons_pending_sql($db) . ' LIMIT 1');
+        $q->execute([0]);
+        $hasCommons = (bool)$q->fetch();
+        $q->closeCursor();
+    }
+
+    if (!$hasJobs && !$hasArtists && !$hasReleases && !$hasNow && !$hasLogos && !$hasCommons) return;
     if (!batch_lock()) return;                 // a worker (button or another scrobble) is already running
     if (batch_cooldown_active()) return;       // MusicBrainz asked us to slow down a moment ago
 
@@ -1604,7 +1764,12 @@ function auto_metadata_tick(PDO $db): void {
     if ($hasLogos && batch_elapsed() < batch_limits()['budget'] - 1.5) {
         $q = $db->prepare(label_logo_pending_sql() . ' LIMIT 3');
         $q->execute([0]);
-        if (label_logo_run_batch($db, $q->fetchAll())['backoff']) batch_cooldown_set(120);
+        if (label_logo_run_batch($db, $q->fetchAll())['backoff']) { batch_cooldown_set(120); return; }
+    }
+    if ($hasCommons && batch_elapsed() < batch_limits()['budget'] - 1.5) {
+        $q = $db->prepare(artist_commons_pending_sql($db) . ' LIMIT 3');
+        $q->execute([0]);
+        if (artist_commons_run_batch($db, $q->fetchAll())['backoff']) batch_cooldown_set(120);
     }
 }
 

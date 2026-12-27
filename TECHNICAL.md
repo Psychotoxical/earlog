@@ -469,7 +469,8 @@ only says how many (*99 releases merged into this ›*) and links to its group i
 - A web server whose document root is **`public/`** and that sends every request that is not a file to `public/index.php`.
 - A writable **`storage/`** directory (database, covers, lock file).
 - Outgoing HTTPS access to `musicbrainz.org`, `coverartarchive.org`, `archive.org` and, for artwork suggestions,
-  `itunes.apple.com` and `api.deezer.com`.
+  `itunes.apple.com` and `api.deezer.com`; for label logos and Commons pictures, `www.wikidata.org`, `commons.wikimedia.org`
+  and Wikimedia's image servers (`*.wikimedia.org`).
 
 ## Installation
 
@@ -551,7 +552,7 @@ The token is shown **once** when it is generated. It is stored only as a hash, s
 | `EARLOG_STORAGE` | Folder of everything the server writes: database, covers, artist pictures, caches, sessions, exports, backups | `storage/` |
 | `EARLOG_DB` | Path of the SQLite database file | `earlog.sqlite` in the storage folder |
 | `EARLOG_AUTO_METADATA` | Set to `0` to switch off the automatic background lookups after each scrobble | on |
-| `EARLOG_CONTACT` | E-mail or URL put in the User-Agent sent to MusicBrainz (`Earlog/<version> ( … )`), as MusicBrainz asks. It identifies whoever runs the server, never a user. While it is unset, Settings → Metadata shows a reminder, and a job's log suggests it when MusicBrainz starts throttling | `self-hosted scrobbler` |
+| `EARLOG_CONTACT` | E-mail or URL put in the User-Agent sent to MusicBrainz and Wikimedia (`Earlog/<version> ( … )`), as they ask. It identifies whoever runs the server, never a user. While it is unset, Settings → Metadata shows a reminder, and a job's log suggests it when MusicBrainz starts throttling | `self-hosted scrobbler` (for Wikimedia, which refuses a User-Agent without a contact: Earlog's GitHub address) |
 | `EARLOG_MUSICBRAINZ_URL` | Address of a MusicBrainz mirror (such as one run with musicbrainz-docker), without `/ws/2`, for example `http://192.168.1.20:5000`. Every MusicBrainz request goes there instead, without the one-request-per-second pace. The mirror needs its search indexes, since most lookups are searches by name. Covers still come from the Cover Art Archive. An address that is not `http(s)://` is ignored | musicbrainz.org |
 | `EARLOG_UPDATE_CHECK` | `0` stops the daily question to GitHub about a newer version (see *Updating*) | on |
 | `EARLOG_MILESTONE` | A milestone every N listens on the pixel grid and year-to-year pages | `25000` |
@@ -657,8 +658,8 @@ rules. There are three ways to run them, and they can be combined.
 - MusicBrainz is queried at most about **once per second**, measured between request starts and shared across all
   workers and requests.
 - Only **one worker run at a time per service** is allowed. A shared lock makes the others wait or skip: `storage/worker.lock`
-  for MusicBrainz and the Cover Art Archive (all jobs except artist pictures, plus the automatic lookups after a scrobble), and
-  `storage/worker-deezer.lock` for artist pictures. So artist pictures can run at the same time as a MusicBrainz job.
+  for MusicBrainz and the Cover Art Archive (all jobs except the Deezer artist pictures, plus the automatic lookups after a scrobble), and
+  `storage/worker-deezer.lock` for the Deezer artist pictures. So Deezer pictures can run at the same time as a MusicBrainz job.
   The lock file also remembers when MusicBrainz was last asked and when a cool-down ends.
 - The **command-line workers hand the turn over between their batches** (`batch_take_turn`: half a second without the lock, then
   they queue for it again), so a job started in Settings goes in between and the two alternate batch by batch, instead of the
@@ -681,6 +682,8 @@ available, otherwise it closes the connection first). In this order it handles:
    picture for that artist yet and has not looked it up before. For a combined credit ("A & B"), the first credited artist
    without one. It follows the Artist pictures job's rules (pause between requests, daily limit, pauses after errors) and
    waits when one of them applies or when that job is running; the next scrobble or the job catches up.
+6. Up to **3 artists** whose photo was never looked for on Wikimedia Commons (only when artist images are on), after the label
+   logos.
 
 The MusicBrainz part does nothing when no work is waiting, when another worker holds the lock, or during a cool-down; the
 picture part does not depend on it. Disable both with `EARLOG_AUTO_METADATA=0`. Because every scrobble triggers it, normal listening keeps new artists and releases up to date by
@@ -704,7 +707,7 @@ the jobs as they run. A job's address opens its tab, e.g. `/settings#metadata-ar
 bar and log open below it while it runs, and **Hide log** closes them afterwards.
 
 **Run all waiting** runs the jobs of a section one after the other with their **Run** button: Releases runs Lookup,
-Unmatched, Covers and Label logos; Artists runs Lookup, Unmatched, From releases and Pictures (when artist images are on). Each job's tab
+Unmatched, Covers and Label logos; Artists runs Lookup, Unmatched, From releases, and Pictures and Commons (when artist images are on). Each job's tab
 opens while it runs. What could not be found or failed is not tried again (that stays with each job's retry button). The
 chain stops at the first job that does not finish (stopped, an error, or running in another tab), and the line next to the
 button says which. **Stop** ends the job running after its current request, and the jobs after it do not run.
@@ -742,8 +745,9 @@ execution-time limits.
 | **Unmatched artists** | Searches again, more loosely, for the artists Artist MBIDs could not find (see below). | **Check again the ones not found**. |
 | **Artist MBIDs from releases** | Checks artists without an MBID against the credits of their releases. | **Check again the ones not found**. |
 | **Artist pictures** | Looks up pictures on Deezer (only when artist images are on). | **Retry errors**. |
+| **Commons pictures** | Looks for a photo of each artist with a MusicBrainz id on Wikimedia Commons (only when artist images are on): one MusicBrainz request, then the image of its Wikidata item (P18) and its author and licence from Commons. The photo joins the artist's gallery with its credit (`artist_pictures.credit`); each artist is looked at once per MBID (`artist_commons`), and a new MBID is looked at again. A picture far from square (wider than 2.2 : 1, a logo or banner) or under 200 px is not used. The background step after a scrobble also looks up a few, last. | **Retry failed** tries again the ones that failed 5 times. |
 
-**Artists nobody sees are skipped.** The artist jobs (Artist MBIDs, Unmatched artists, Artist MBIDs from releases, Artist pictures) and their
+**Artists nobody sees are skipped.** The artist jobs (Artist MBIDs, Unmatched artists, Artist MBIDs from releases, Artist pictures, Commons pictures) and their
 review and error lists leave out artists whose every listen is credited to other artists (by your track or release edits), and
 artists with no listens that no edit credits.
 
@@ -1022,7 +1026,7 @@ import reads it back. The `.zip` holds:
   candidates of the review queues, and your custom covers;
 - your account's own data: merge rules with their undo records, name edits, artist lists and Various Artists marks set by hand, the artists
   and releases chosen among namesakes, skipped review items, deleted listens, past imports, profile visibility and theme;
-- the artist galleries (every picture added by hand to your artists, which ones you added, and your picks; imported again, a
+- the artist galleries (every picture added by hand to your artists or found on Wikimedia Commons, with its credit, which ones you added, and your picks; imported again, a
   picture the server already has is recognised by its content and not added twice), and, with **Include downloaded covers and artist pictures** (on by default), the covers and the data cached
   for your releases and the Deezer pictures of your artists, so the other server has nothing to download again.
 
@@ -1131,13 +1135,15 @@ importer misreads is the most useful bug report. On GitHub the tests run on ever
 
 Settings › Metadata › Artists › Pictures. When enabled, the Artist pictures job looks artists up by name on Deezer's public search API (no key) and stores the picture in `storage/artist-images/`. Only the name is sent. A result is used only when its name equals the artist's after normalising (case, accents, `&`/`and`, leading "The", punctuation); namesakes: most fans wins; no exact match = no picture. The job is paced (pause 1-60 s, daily limit), honours 429/403/503/451 and Deezer's quota error by pausing, and caches every answer (ok / none for 180 days / error with growing retry delays). After each scrobble, the automatic step also looks up the artist just played when it has no picture yet (one request, same rules; see the automatic background step). Pages never contact Deezer; they only show cached pictures, on the artist page and wherever an artist cover is shown (Overview, Library, Timeline).
 
-On the artist page, **Picture** opens the artist's gallery (`artist_pictures`, files in `storage/artist-images/gallery/`): the Deezer picture, if any, and every picture added by hand, each with its source, who added it, its size and how many accounts picked it.
+**Commons pictures.** While artist images are on, the Commons pictures job (Settings › Metadata › Artists › Commons) also looks for a photo of each artist on Wikimedia Commons: the image of the Wikidata item its MusicBrainz page links (see the jobs table). Only the artist's MusicBrainz id is sent to MusicBrainz, and its Wikidata id to Wikimedia. The photo joins the artist's gallery, added by nobody in particular, with its author, licence and the links to its Commons page and licence text, which the licence asks to show: they are under the photo in the picture window and in the zoom window. While artist images are off, these photos do not show (a pick of one is kept).
+
+On the artist page, **Picture** opens the artist's gallery (`artist_pictures`, files in `storage/artist-images/gallery/`): the Deezer picture, if any, the Commons photo, if any, and every picture added by hand, each with its source, who added it, its size and how many accounts picked it.
 
 - **Adding** works like the release artwork window: upload, paste or drop an image, give a URL, or pick one of the Deezer suggestions (one request, only when you open the window). A picture belongs to that one artist (not its namesakes), is shared by every account, shows even when the Deezer feature is off, and is never replaced by the job. The new picture becomes the pick of the account that added it.
-- **Each account picks** the picture its profile shows (`artist_picture_picks`; **Use this**, **Unpick**). Without a pick, the picture picked by most accounts shows; on a tie, the newest added by hand; the Deezer picture when it has more picks than any other, or when nothing was added by hand. Pictures of an artist you merged into another show in that other one's gallery.
-- **Removing**: a picture added by hand can be removed by the account that added it (or by anyone once that account is deleted; the picture stays when its account goes). Its picks are dropped. Removing the Deezer picture keeps a mark so the job does not fetch it again.
+- **Each account picks** the picture its profile shows (`artist_picture_picks`; **Use this**, **Unpick**). Without a pick, the picture picked by most accounts shows; on a tie, the newest added by hand, then the Deezer picture, then the Commons photo (so a Commons photo shows when the artist has no Deezer picture, or when accounts picked it). Pictures of an artist you merged into another show in that other one's gallery.
+- **Removing**: a picture added by hand can be removed by the account that added it (or by anyone once that account is deleted; the picture stays when its account goes). Its picks are dropped. Removing the Deezer picture keeps a mark so the job does not fetch it again. A Commons photo can be removed by anyone, and the job does not add it again.
 - The pictures added by hand before the gallery existed (`artist-images/custom.json`) became gallery pictures on first use, added by nobody in particular; their old files are kept and `custom.json` is renamed `custom.migrated.json`.
-- A click on the artist's picture opens it large; with several pictures, the one shown comes first and the arrows (or the ← → keys) go through the others, for visitors too. Signed in, **Use this picture** under it makes the one on screen your pick.
+- A click on the artist's picture opens it large; with several pictures, the one shown comes first and the arrows (or the ← → keys) go through the others, for visitors too. A Commons photo has its credit under it. Signed in, **Use this picture** under it makes the one on screen your pick.
 - A gallery picture's address contains a random name never reused, so browsers keep it for good; a new pick shows at once.
 
 ## Speed

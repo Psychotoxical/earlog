@@ -1991,6 +1991,9 @@ a.stat-card:hover{background:var(--bg)}
 .gallery-thumb{aspect-ratio:1;border-radius:calc(var(--radius) - 2px);overflow:hidden;background:var(--panel)}
 .gallery-thumb img{width:100%;height:100%;object-fit:cover;display:block}
 .gallery-item figcaption{display:flex;flex-direction:column;gap:3px;min-width:0}
+.picture-credit a{color:inherit;text-decoration:underline;text-underline-offset:2px}   /* a Commons picture's author and licence (the licence asks for them), quiet */
+.picture-credit a:hover{color:var(--accent)}
+.gallery-item .picture-credit{overflow-wrap:anywhere}
 .gallery-badge{align-self:flex-start;padding:1px 7px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.4px}
 .gallery-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:3px}
 /* Zoom window: arrows through the artist's other pictures */
@@ -2002,6 +2005,9 @@ a.stat-card:hover{background:var(--bg)}
 .zoom-modal.has-set .zoom-nav,.zoom-modal.has-set .zoom-count{display:block}
 @media (max-width:620px){.zoom-nav{width:36px;height:52px;font-size:28px}.zoom-prev{left:6px}.zoom-next{right:6px}}
 /* Zoom window: "Use this picture" (the account's own pages) */
+.zoom-credit{margin:8px auto 0;max-width:min(92vw,1000px);text-align:center;color:#fff;font-size:12px;text-shadow:0 1px 3px rgba(0,0,0,.6)}   /* a Commons picture: its author and licence, under it */
+.zoom-credit:empty{display:none}
+.zoom-credit a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 .zoom-pick{display:none;margin:10px 0 0;text-align:center}
 .zoom-modal.can-pick .zoom-pick{display:block}
 .zoom-pick .button:disabled{opacity:1;cursor:default;background:var(--accent);border-color:var(--accent);color:#fff}

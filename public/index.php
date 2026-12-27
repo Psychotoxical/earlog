@@ -2334,6 +2334,7 @@ if ($user || $profileOwner !== null) {
         $q = $db->prepare('SELECT EXISTS (SELECT 1 FROM listens WHERE user_id=?)'); $q->execute([$uid]); $hasScrobbles = (int)$q->fetchColumn();   // only "any at all?" is shown
         $jobStats = metadata_stats($db);
         $logoStats = label_logo_stats($db);
+        $commonsStats = artist_commons_stats($db);
         $jobErrorTotal = (int)$db->query("SELECT COUNT(*) FROM metadata_jobs WHERE last_error IS NOT NULL")->fetchColumn();
         $recentErrors = $db->query("SELECT release_mbid,last_error,attempts,status FROM metadata_jobs WHERE last_error IS NOT NULL ORDER BY rowid DESC LIMIT 50")->fetchAll();
         $artistErrorWhere = "last_error IS NOT NULL AND last_error NOT LIKE 'Needs review%' AND " . \App\Services\Merger::notHiddenSql($db, 'id');
@@ -2362,7 +2363,7 @@ if ($user || $profileOwner !== null) {
         $themeScheme = \App\Services\Theme::scheme($themeSaved);
         $themePresets = \App\Services\Theme::presets();
         $themePreset = \App\Services\Theme::presetName($themeSaved);
-        page('Settings', 'settings', compact('profilePublic', 'themeFields', 'themeScheme', 'themePresets', 'themePreset', 'importFiles','lastImports','importSource','exports','imageSettings','imageStats','token','relaySettings','relayConfigured','jobStats','logoStats','jobErrorTotal','recentErrors','recentArtistErrors','artistErrorTotal','hasScrobbles','artistStats','artistRetryStats','fromReleaseStats','reviewArtists','releaseStats','releaseRetryStats','reviewReleases','autoStatus'));
+        page('Settings', 'settings', compact('profilePublic', 'themeFields', 'themeScheme', 'themePresets', 'themePreset', 'importFiles','lastImports','importSource','exports','imageSettings','imageStats','token','relaySettings','relayConfigured','jobStats','logoStats','commonsStats','jobErrorTotal','recentErrors','recentArtistErrors','artistErrorTotal','hasScrobbles','artistStats','artistRetryStats','fromReleaseStats','reviewArtists','releaseStats','releaseRetryStats','reviewReleases','autoStatus'));
         exit;
     }
     if ($method === 'POST' && $path === '/settings/relay') {
@@ -2705,6 +2706,36 @@ if ($user || $profileOwner !== null) {
                 'ok' => true, 'cursor' => $cursor, 'processed' => $res['ok'] + $res['failed'], 'succeeded' => $res['ok'], 'failed' => $res['failed'],
                 'remaining' => $remaining, 'backoff' => $res['backoff'], 'done' => !$res['backoff'] && $remaining === 0,
                 'lines' => $res['lines'], 'stats' => label_logo_stats($db),
+            ]);
+        } catch (Throwable $e) {
+            batch_respond(['ok' => false, 'error' => get_class($e) . ': ' . $e->getMessage()], 500);
+        }
+    }
+
+    /* Batched Commons pictures worker: the artists whose picture was never looked for on Wikimedia Commons (with their current MBID),
+       one bounded chunk per request; the JS driver loops with the returned cursor (artists.id). Only while artist images are on. */
+    if ($method === 'POST' && $path === '/settings/artist-commons-batch') {
+        batch_begin();
+        try {
+            if (!\App\Services\ArtistImages::settings($db)['enabled']) {
+                batch_respond(['ok' => false, 'error' => 'Artist images are off (Settings › Metadata › Artists › Pictures).'], 409);
+            }
+            $cursor = batch_cursor();
+            if ($cursor === 0 && !empty($_POST['retry'])) {
+                $db->exec('UPDATE artist_commons SET attempts = 0 WHERE checked_at IS NULL');
+            }
+            $q = $db->prepare(artist_commons_pending_sql($db) . ' LIMIT ' . METADATA_BATCH_MAX);
+            $q->execute([$cursor]);
+            $res = artist_commons_run_batch($db, $q->fetchAll());
+            if ($res['cursor'] !== null) $cursor = $res['cursor'];
+
+            $q = $db->prepare('SELECT COUNT(*) FROM (' . artist_commons_pending_sql($db) . ')');
+            $q->execute([$cursor]);
+            $remaining = (int)$q->fetchColumn();
+            batch_respond([
+                'ok' => true, 'cursor' => $cursor, 'processed' => $res['ok'] + $res['failed'], 'succeeded' => $res['ok'], 'failed' => $res['failed'],
+                'remaining' => $remaining, 'backoff' => $res['backoff'], 'done' => !$res['backoff'] && $remaining === 0,
+                'lines' => $res['lines'], 'stats' => artist_commons_stats($db),
             ]);
         } catch (Throwable $e) {
             batch_respond(['ok' => false, 'error' => get_class($e) . ': ' . $e->getMessage()], 500);

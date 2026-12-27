@@ -251,10 +251,11 @@ document.querySelectorAll('[data-scroll-end]').forEach((el) => {
 
 /* Artist picture and release cover: a click shows the large version in a window; a click anywhere, ✕ or Escape closes it. When the
    artist has other pictures (data-zoom-set), arrows and the ← → keys go through them; with data-zoom-pick (the account's own
-   pages), "Use this picture" makes the one on screen the account's pick and reloads the page. */
+   pages), "Use this picture" makes the one on screen the account's pick and reloads the page. A picture from Wikimedia Commons shows
+   its author and licence under it. */
 (function () {
   'use strict';
-  var dlg = null, img = null, count = null, pickBtn = null, set = [], at = 0, big = null, hint = 0, pickUrl = '', csrf = '';
+  var dlg = null, img = null, count = null, credit = null, pickBtn = null, set = [], at = 0, big = null, hint = 0, pickUrl = '', csrf = '';
   function build() {
     dlg = document.createElement('dialog');
     dlg.className = 'zoom-modal';
@@ -262,16 +263,19 @@ document.querySelectorAll('[data-scroll-end]').forEach((el) => {
     dlg.innerHTML = '<button class="zoom-close" type="button" aria-label="Close">\u2715</button><img alt="">'
       + '<button class="zoom-nav zoom-prev" type="button" aria-label="Previous picture">\u2039</button>'
       + '<button class="zoom-nav zoom-next" type="button" aria-label="Next picture">\u203a</button>'
+      + '<p class="zoom-credit"></p>'
       + '<p class="zoom-count" aria-live="polite"></p>'
       + '<p class="zoom-pick"><button class="button" type="button"></button></p>'
       + '<p class="zoom-loading" role="status"><span class="zoom-spinner" aria-hidden="true"></span>Loading a larger version\u2026</p>';
     img = dlg.querySelector('img');
     count = dlg.querySelector('.zoom-count');
+    credit = dlg.querySelector('.zoom-credit');
     pickBtn = dlg.querySelector('.zoom-pick button');
     dlg.addEventListener('click', function (ev) {
       var nav = ev.target.closest('.zoom-nav');
       if (nav) { go(nav.classList.contains('zoom-prev') ? -1 : 1); return; }
       if (ev.target.closest('.zoom-pick')) { if (ev.target === pickBtn) pick(); return; }
+      if (ev.target.closest('.zoom-credit')) return;   // its links open in a new tab; the window stays
       dlg.close();   // the picture, the backdrop or ✕
     });
     dlg.addEventListener('keydown', function (ev) {
@@ -294,6 +298,19 @@ document.querySelectorAll('[data-scroll-end]').forEach((el) => {
     b.onload = function () { finish(); if (dlg.open && big === b) img.src = b.src; };
     b.onerror = finish;   // the small one stays
     b.src = full;
+  }
+  function link(href, text) {
+    var a = document.createElement('a');
+    a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = text;
+    return a;
+  }
+  function showCredit() {   // "Photo: <author> · <licence> · Wikimedia Commons", the author linking to the file's page
+    credit.textContent = '';
+    var c = set[at] && set[at].credit;
+    if (!c || !/^https:\/\/commons\.wikimedia\.org\//.test(c.page || '')) return;
+    credit.append('Photo: ', link(c.page, c.author || 'unknown author'));
+    if (c.license) { credit.append(' \u00b7 '); credit.append(/^https?:\/\//.test(c.license_url || '') ? link(c.license_url, c.license) : c.license); }
+    credit.append(' \u00b7 Wikimedia Commons');
   }
   function pickState() {
     var p = !!pickUrl && set.length > 1;
@@ -320,6 +337,7 @@ document.querySelectorAll('[data-scroll-end]').forEach((el) => {
     at = (at + step + set.length) % set.length;
     show(set[at].thumb, set[at].full);
     count.textContent = (at + 1) + ' / ' + set.length;
+    showCredit();
     pickState();
     new Image().src = set[(at + step + set.length) % set.length].thumb;   // the next one in that direction, ready
   }
@@ -334,6 +352,7 @@ document.querySelectorAll('[data-scroll-end]').forEach((el) => {
     dlg.classList.toggle('has-set', set.length > 1);
     pickState();
     count.textContent = set.length > 1 ? '1 / ' + set.length : '';
+    showCredit();
     var small = t.querySelector('img');
     show(small ? small.currentSrc || small.src : '', t.getAttribute('data-zoom'));
     if (set.length > 1) { new Image().src = set[1].thumb; new Image().src = set[set.length - 1].thumb; }

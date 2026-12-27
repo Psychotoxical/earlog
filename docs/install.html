@@ -77,8 +77,8 @@ itself. You only need the project&rsquo;s <code>docker-compose.yml</code>.</p>
   <tbody>
     <tr><td><code>TZ</code></td><td class="wrap">Your time zone, such as <code>Europe/Berlin</code> or <code>America/New_York</code>. It decides what
       "today" is and where each day of your history starts. Default: <code>UTC</code>.</td></tr>
-    <tr><td><code>EARLOG_CONTACT</code></td><td class="wrap">An e-mail address or URL that MusicBrainz can reach you at. MusicBrainz asks every
-      client for one and is stricter with those that give none.</td></tr>
+    <tr><td><code>EARLOG_CONTACT</code></td><td class="wrap">An e-mail address or URL that MusicBrainz and Wikimedia can reach you at.
+      MusicBrainz asks every client for one and is stricter with those that give none.</td></tr>
     <tr><td><code>EARLOG_REGISTRATION</code></td><td class="wrap"><code>closed</code> (default): only the first account can be created.
       <code>open</code>: anyone who reaches the site can sign up.</td></tr>
     <tr><td><code>EARLOG_LOGIN_PATH</code></td><td class="wrap">A sign-in address of your own, such as <code>/my-door</code>. See
@@ -133,7 +133,8 @@ docker compose exec -u www-data earlog php scripts/backup.php</code></pre>
     <code>mod_rewrite</code> and <code>AllowOverride</code>).</li>
   <li>A <strong><code>storage/</code></strong> folder the PHP process can write to.</li>
   <li>Outgoing HTTPS access to <code>musicbrainz.org</code>, <code>coverartarchive.org</code> and <code>archive.org</code>, and for
-    artwork suggestions and artist pictures, <code>itunes.apple.com</code> and <code>api.deezer.com</code>.</li>
+    artwork suggestions and artist pictures, <code>itunes.apple.com</code> and <code>api.deezer.com</code>, and for label logos and
+    Commons photos, <code>www.wikidata.org</code>, <code>commons.wikimedia.org</code> and Wikimedia&rsquo;s image servers.</li>
   <li>Preferably <strong>PHP-FPM</strong> (or LiteSpeed), as on most shared hosts: Earlog then refreshes its saved pages after
     sending the answer, so pages stay fast while you scrobble. With Apache's mod_php it still works, but a page is sometimes
     built while you wait (see <a href="reference.html#speed">Speed</a>).</li>

@@ -568,7 +568,7 @@ final class AccountImport
         // added stays "added by this account"; the others are added by nobody in particular. Then this account's pick.
         ArtistImages::setViewer($uid);   // (also forgets a gallery read earlier in this request)
         $known = $db->query('SELECT file, id FROM artist_pictures')->fetchAll(PDO::FETCH_KEY_PAIR);
-        $insert = $db->prepare('INSERT INTO artist_pictures (artist_id, file, source, user_id, width, height, created_at) VALUES (?,?,?,?,0,0,?)');
+        $insert = $db->prepare('INSERT INTO artist_pictures (artist_id, file, source, user_id, width, height, created_at, credit) VALUES (?,?,?,?,0,0,?,?)');
         $gallery = $dryRun ? '' : ArtistImages::galleryDir();
         foreach ($custom as $artistId => $p) {
             $added = [];   // exported file => this server's file
@@ -593,8 +593,10 @@ final class AccountImport
                     continue;
                 }
                 $file = $artistId . '-' . bin2hex(random_bytes(6));
-                $source = in_array($pic['source'] ?? '', ['upload', 'url', 'deezer'], true) ? $pic['source'] : 'upload';
-                $insert->execute([$artistId, $file, $source, !empty($pic['mine']) ? $uid : null, (int)($pic['created_at'] ?? time())]);
+                $source = in_array($pic['source'] ?? '', ArtistImages::SOURCES, true) ? $pic['source'] : 'upload';
+                $credit = $source === 'commons' && is_array($pic['credit'] ?? null) ? json_encode(array_map('strval', array_intersect_key($pic['credit'],
+                    array_flip(['author', 'license', 'license_url', 'page', 'file', 'qid']))), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
+                $insert->execute([$artistId, $file, $source, !empty($pic['mine']) ? $uid : null, (int)($pic['created_at'] ?? time()), $credit]);
                 $known[$file] = (int)$db->lastInsertId();
                 $added[$old] = $file;
                 $copies[] = [$from . '.jpg', $gallery . '/' . $file . '.jpg'];
