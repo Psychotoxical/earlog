@@ -15,9 +15,10 @@ function in_language(string $lang, callable $fn): void {
 test('the language of the browser: the supported one with the highest q, else English', function (): void {
     assert_same('fr', I18n::fromBrowser('fr-FR,fr;q=0.9,en;q=0.8'));
     assert_same('en', I18n::fromBrowser('en-US,fr;q=0.9'));
-    assert_same('fr', I18n::fromBrowser('de-DE,de;q=0.9,fr;q=0.5'));
-    assert_same('en', I18n::fromBrowser('de-DE,de;q=0.9'));
-    assert_same('en', I18n::fromBrowser('fr;q=0,de'), 'q=0 means not this one');
+    // zz: a language Earlog has no file for (not a real one, so the test holds whatever languages app/lang/ gets)
+    assert_same('fr', I18n::fromBrowser('zz-ZZ,zz;q=0.9,fr;q=0.5'));
+    assert_same('en', I18n::fromBrowser('zz-ZZ,zz;q=0.9'));
+    assert_same('en', I18n::fromBrowser('fr;q=0,zz'), 'q=0 means not this one');
     assert_same('en', I18n::fromBrowser(''));
     I18n::set('xx');
     assert_same('en', I18n::lang(), 'an unknown language is English');
