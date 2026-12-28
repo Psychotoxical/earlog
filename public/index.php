@@ -338,6 +338,16 @@ if ($themeUid > 0) {
     $q->closeCursor();   // a half-read query would keep an old snapshot, and later writes of this request could fail as "database is locked"
 }
 
+/* Language of the pages: the signed-in account's choice, else the browser's (a visitor sees a profile in their own language). */
+$langChoice = '';
+if ($viewer !== null) {
+    $q = $db->prepare('SELECT language FROM users WHERE id = ?');
+    $q->execute([(int)$viewer['id']]);
+    $langChoice = (string)$q->fetchColumn();
+    $q->closeCursor();
+}
+\App\I18n::set($langChoice !== '' ? $langChoice : \App\I18n::fromBrowser((string)($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '')));
+
 /* API endpoints */
 if ($method === 'GET' && $path === '/health') json_response(['status' => 'ok', 'app' => 'earlog', 'version' => \App\Config::VERSION]);
 
@@ -607,7 +617,7 @@ if ($method === 'POST' && $path === login_path()) {
     $password = (string)($_POST['password'] ?? '');
     $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
     if (($wait = \App\Services\LoginThrottle::wait($db, $ip, $login)) > 0) {
-        flash('error', 'Too many failed sign-ins. Try again in ' . \App\Services\LoginThrottle::describe($wait) . '.');
+        flash('error', t('Too many failed sign-ins. Try again in {time}.', ['time' => \App\Services\LoginThrottle::describe($wait)]));
         redirect(login_path());
     }
     $q = $db->prepare('SELECT * FROM users WHERE username = :login COLLATE NOCASE OR email = :email ORDER BY username = :login DESC LIMIT 1');
@@ -615,7 +625,7 @@ if ($method === 'POST' && $path === login_path()) {
     $user = $q->fetch();
     if (!$user || !password_check($password, (string)$user['password_hash'])) {
         \App\Services\LoginThrottle::failed($db, $ip, $login);
-        flash('error', 'Invalid username/email or password.');
+        flash('error', t('Invalid username/email or password.'));
         redirect(login_path());
     }
     \App\Services\LoginThrottle::succeeded($db, $ip, $login);
@@ -630,7 +640,7 @@ if ($method === 'GET' && $path === '/register') {
     if (current_user()) redirect('/');
     if (!registration_open($db)) {
         if (login_hidden()) to_sign_in();   // nothing leads to a hidden sign-in page
-        flash('error', 'New accounts cannot be created on this server.');
+        flash('error', t('New accounts cannot be created on this server.'));
         redirect('/login');
     }
     page('Create account', 'auth', ['mode' => 'register', 'registration' => true]);
@@ -640,26 +650,26 @@ if ($method === 'POST' && $path === '/register') {
     verify_csrf();
     if (!registration_open($db)) {
         if (login_hidden()) to_sign_in();   // nothing leads to a hidden sign-in page
-        flash('error', 'New accounts cannot be created on this server.');
+        flash('error', t('New accounts cannot be created on this server.'));
         redirect('/login');
     }
     $username = trim((string)($_POST['username'] ?? ''));
     $email = strtolower(trim((string)($_POST['email'] ?? '')));
     $password = (string)($_POST['password'] ?? '');
     if (!valid_username($username)) {
-        flash('error', USERNAME_RULE);
+        flash('error', t(USERNAME_RULE));
         redirect('/register');
     }
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        flash('error', 'Enter a valid email address.');
+        flash('error', t('Enter a valid email address.'));
         redirect('/register');
     }
     if (($problem = password_problem($password)) !== null) {
-        flash('error', $problem);
+        flash('error', t($problem));
         redirect('/register');
     }
     if (username_taken($db, $username)) {
-        flash('error', 'That username is already taken (usernames are the same whatever their case).');
+        flash('error', t('That username is already taken (usernames are the same whatever their case).'));
         redirect('/register');
     }
     $token = bin2hex(random_bytes(24));
@@ -667,7 +677,7 @@ if ($method === 'POST' && $path === '/register') {
         $q = $db->prepare('INSERT INTO users (username,email,password_hash,token_hash,created_at) VALUES (?,?,?,?,?)');
         $q->execute([$username, $email, password_make($password), password_hash($token, PASSWORD_DEFAULT), time()]);
     } catch (PDOException $e) {
-        flash('error', 'That username or email is already registered.');
+        flash('error', t('That username or email is already registered.'));
         redirect('/register');
     }
     $id = (int)$db->lastInsertId();
@@ -711,14 +721,14 @@ if ($user || $profileOwner !== null) {
         if (isset($_GET['profile'])) \App\Services\Profile::enable();
         $built = overview_cached($db, $uid, $m[1]);
         if ($built === null) { http_response_code(404); page('Not found', 'not-found'); exit; }
-        $built[1]['pageTitle'] = ['top' => 'Top', 'discovery' => 'Discovery', 'pixel-grid' => 'Pixel Grid', 'year-to-year' => 'Year-to-Year', 'monthly-top' => 'Artist of the month', 'lifespans' => 'Lifespans', 'binges' => 'Binges', 'comebacks' => 'Comebacks', 'on-repeat' => 'On repeat', 'listening-clock' => 'Listening clock', 'curiosity' => 'Curiosity meter', 'decades' => 'Release decades', 'fresh-or-old' => 'Fresh or old', 'every-year' => 'Every year', 'weird-stats' => 'Weird stats'][$m[1]];
+        $built[1]['pageTitle'] = ['top' => t_key('Top'), 'discovery' => t_key('Discovery'), 'pixel-grid' => t_key('Pixel Grid'), 'year-to-year' => t_key('Year-to-Year'), 'monthly-top' => t_key('Artist of the month'), 'lifespans' => t_key('Lifespans'), 'binges' => t_key('Binges'), 'comebacks' => t_key('Comebacks'), 'on-repeat' => t_key('On repeat'), 'listening-clock' => t_key('Listening clock'), 'curiosity' => t_key('Curiosity meter'), 'decades' => t_key('Release decades'), 'fresh-or-old' => t_key('Fresh or old'), 'every-year' => t_key('Every year'), 'weird-stats' => t_key('Weird stats')][$m[1]];
         page('Timeline', $built[0], $built[1]);
         exit;
     }
     /* Weird stats' lists: the days behind the Eddington number, and the artists, releases or tracks behind the cut-over point (as in My Library) */
     if ($method === 'GET' && $path === '/eddington.html') {
         $ed = \App\Services\ResultCache::remember($db, $uid, 'eddington:' . profile_base(), static fn() => \App\Services\WeirdStats::eddingtonDays($db, $uid));
-        page('Timeline', 'eddington', ['nav' => 'weird', 'pageTitle' => 'Eddington number', 'e' => $ed['e'], 'days' => $ed['days']]);
+        page('Timeline', 'eddington', ['nav' => 'weird', 'pageTitle' => t_key('Eddington number'), 'e' => $ed['e'], 'days' => $ed['days']]);
         exit;
     }
     if ($method === 'GET' && $path === '/cut-over.html') {
@@ -726,21 +736,24 @@ if ($user || $profileOwner !== null) {
         $cut = \App\Services\WeirdStats::cutOver($db, $uid, rtrim($kind, 's'));
         $rows = $cut > 0 ? library_rows($db, $uid, $kind, $cut, 0) : [];
         $pageNum = 1; $hasNext = false; $offset = 0; $perPage = $cut;
-        $plainList = ['heading' => 'Cut-over point', 'headSub' => number_format($cut) . ' ' . ($cut === 1 ? rtrim($kind, 's') : $kind) . ' with at least ' . number_format($cut) . ' listens each',
-            'crumbs' => [['Nerd corner', purl('/nerd-corner.html')], ['Weird stats', purl('/weird-stats.html') . ($kind !== 'artists' ? '?kind=' . $kind : '')], ['Cut-over point', null]]];
-        page('Timeline', 'stats', ['nav' => 'weird', 'pageTitle' => 'Cut-over point', 'kind' => $kind, 'rows' => $rows, 'pageNum' => 1, 'perPage' => $perPage, 'hasNext' => false, 'offset' => 0, 'plainList' => $plainList]);
+        $cutSub = ['artists' => [t_key('{n} artist with at least {n} listen each'), t_key('{n} artists with at least {n} listens each')],
+            'releases' => [t_key('{n} release with at least {n} listen each'), t_key('{n} releases with at least {n} listens each')],
+            'tracks' => [t_key('{n} track with at least {n} listen each'), t_key('{n} tracks with at least {n} listens each')]][$kind];
+        $plainList = ['heading' => t('Cut-over point'), 'headSub' => tn($cut, $cutSub[0], $cutSub[1]),
+            'crumbs' => [[t('Nerd corner'), purl('/nerd-corner.html')], [t('Weird stats'), purl('/weird-stats.html') . ($kind !== 'artists' ? '?kind=' . $kind : '')], [t('Cut-over point'), null]]];
+        page('Timeline', 'stats', ['nav' => 'weird', 'pageTitle' => t_key('Cut-over point'), 'kind' => $kind, 'rows' => $rows, 'pageNum' => 1, 'perPage' => $perPage, 'hasNext' => false, 'offset' => 0, 'plainList' => $plainList]);
         exit;
     }
     /* Nerd corner: a card for each of the whole-history charts (views/nerd-corner.php), the sidebar's one link to them. */
     if ($method === 'GET' && $path === '/nerd-corner.html') {
-        page('Timeline', 'nerd-corner', ['nav' => 'nerd', 'pageTitle' => 'Nerd corner']);
+        page('Timeline', 'nerd-corner', ['nav' => 'nerd', 'pageTitle' => t_key('Nerd corner')]);
         exit;
     }
     /* Artist race: the most played artists to pick from (saved, served as saved while only scrobbles came in since), and the listens
      * per day of the ones picked, for the chart (assets/race.js). */
     if ($method === 'GET' && $path === '/artist-race.html') {
         $candidates = \App\Services\ResultCache::remember($db, $uid, 'race-list', static fn() => \App\Services\ArtistRace::candidates($db, $uid), null, true);
-        page('Timeline', 'artist-race', ['candidates' => $candidates, 'nav' => 'race', 'pageTitle' => 'Artist race',
+        page('Timeline', 'artist-race', ['candidates' => $candidates, 'nav' => 'race', 'pageTitle' => t_key('Artist race'),
             'maxShown' => \App\Services\ArtistRace::MAX_SHOWN, 'seriesUrl' => purl('/artist-race.json')]);
         exit;
     }
@@ -831,12 +844,12 @@ if ($user || $profileOwner !== null) {
             return '/history' . ($params ? '?' . http_build_query($params) : '');
         };
         $ids = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['listen_ids'] ?? [])), static fn(int $v): bool => $v > 0)));
-        if ($ids === []) { flash('error', 'Select at least one listen to delete.'); redirect($historyUrl($pageNum)); }
-        if (count($ids) > 500) { flash('error', 'Select at most 500 listens at a time.'); redirect($historyUrl($pageNum)); }
+        if ($ids === []) { flash('error', t('Select at least one listen to delete.')); redirect($historyUrl($pageNum)); }
+        if (count($ids) > 500) { flash('error', t('Select at most {n} listens at a time.', ['n' => num(500)])); redirect($historyUrl($pageNum)); }
         try {
             $res = \App\Services\ListenCleanup::delete($db, $uid, $ids);
         } catch (Throwable $e) {
-            flash('error', 'Nothing was deleted: ' . $e->getMessage());
+            flash('error', t('Nothing was deleted: {error}', ['error' => $e->getMessage()]));
             redirect($historyUrl($pageNum));
         }
         // stay on a page that still exists
@@ -844,10 +857,10 @@ if ($user || $profileOwner !== null) {
         $q = $db->prepare("SELECT COUNT(*) FROM listens WHERE $where"); $q->execute($args);
         $pageNum = min($pageNum, max(1, (int)ceil((int)$q->fetchColumn() / 30)));
         $removed = [];
-        foreach (['tracks' => ['track', 'tracks'], 'releases' => ['release', 'releases'], 'artists' => ['artist', 'artists']] as $key => $words) {
-            if ($res[$key] > 0) $removed[] = $res[$key] . ' ' . ($res[$key] === 1 ? $words[0] : $words[1]);
+        foreach (['tracks' => ['{n} track', '{n} tracks'], 'releases' => ['{n} release', '{n} releases'], 'artists' => ['{n} artist', '{n} artists']] as $key => $words) {
+            if ($res[$key] > 0) $removed[] = tn($res[$key], $words[0], $words[1]);
         }
-        flash('success', 'Deleted ' . $res['listens'] . ($res['listens'] === 1 ? ' listen' : ' listens') . '.' . ($removed ? ' Also removed ' . implode(', ', $removed) . ' that nothing uses any more.' : ''));
+        flash('success', tn($res['listens'], 'Deleted {n} listen.', 'Deleted {n} listens.') . ($removed ? ' ' . t('Also removed {list} that nothing uses any more.', ['list' => implode(', ', $removed)]) : ''));
         redirect($historyUrl($pageNum));
     }
     /* Move listens of THIS user to another release (day pages, listen searches): past listens only, no rule for later scrobbles.
@@ -860,29 +873,29 @@ if ($user || $profileOwner !== null) {
         $back = preg_match('#^(/u/[^/]+)?/\d{4}-\d{2}-\d{2}\.html$#', $back) === 1 ? $back
             : '/history?' . http_build_query(array_filter(['q' => $search, 'type' => 'listens', 'page' => $pageNum > 1 ? $pageNum : null], static fn($v): bool => $v !== null && $v !== ''));
         $ids = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['listen_ids'] ?? [])), static fn(int $v): bool => $v > 0)));
-        if ($ids === []) { flash('error', 'Select at least one listen to move.'); redirect($back); }
-        if (count($ids) > \App\Services\ListenMoves::MAX) { flash('error', 'Select at most ' . \App\Services\ListenMoves::MAX . ' listens at a time.'); redirect($back); }
+        if ($ids === []) { flash('error', t('Select at least one listen to move.')); redirect($back); }
+        if (count($ids) > \App\Services\ListenMoves::MAX) { flash('error', t('Select at most {n} listens at a time.', ['n' => num(\App\Services\ListenMoves::MAX)])); redirect($back); }
 
         $created = false;
         if (($_POST['dest'] ?? 'existing') === 'new') {
             $newTitle = trim(preg_replace('/\s+/u', ' ', (string)($_POST['new_title'] ?? '')) ?? '');
-            if ($newTitle === '') { flash('error', 'Enter a title for the new release.'); redirect($back); }
-            if (mb_strlen($newTitle, 'UTF-8') > 255) { flash('error', 'The title is too long (255 characters at most).'); redirect($back); }
+            if ($newTitle === '') { flash('error', t('Enter a title for the new release.')); redirect($back); }
+            if (mb_strlen($newTitle, 'UTF-8') > 255) { flash('error', t('The title is too long (255 characters at most).')); redirect($back); }
             $rawMbid = trim((string)($_POST['new_mbid'] ?? ''));
             $newMbid = $rawMbid === '' ? '' : mbid_from_input($rawMbid, 'release');
-            if ($rawMbid !== '' && $newMbid === '') { flash('error', 'Enter a release MBID or a MusicBrainz release link, or leave it empty.'); redirect($back); }
+            if ($rawMbid !== '' && $newMbid === '') { flash('error', t('Enter a release MBID or a MusicBrainz release link, or leave it empty.')); redirect($back); }
             // The new release belongs to the artist most of the listens are by (their track's artist).
             $in = implode(',', array_fill(0, count($ids), '?'));
             $q = $db->prepare("SELECT COALESCE(t.artist_id, l.artist_id) AS a, COUNT(*) AS n FROM listens l LEFT JOIN tracks t ON t.id = l.track_id
                                WHERE l.user_id = ? AND l.id IN ($in) AND COALESCE(t.artist_id, l.artist_id) IS NOT NULL GROUP BY a ORDER BY n DESC LIMIT 1");
             $q->execute(array_merge([$uid], $ids));
             $newArtist = $q->fetchColumn(); $q->closeCursor();
-            if ($newArtist === false) { flash('error', 'None of the selected listens could be moved.'); redirect($back); }
+            if ($newArtist === false) { flash('error', t('None of the selected listens could be moved.')); redirect($back); }
             [$to, $created] = \App\Services\Merger::newDestination($db, $uid, $newTitle, (int)$newArtist, $newMbid);
         } else {
             $to = (int)($_POST['dest_release_id'] ?? 0);
             if ($to < 1 || \App\Services\Merger::find($db, 'release', $to) === null || !\App\Services\Merger::inLibrary($db, $uid, 'release', $to)) {
-                flash('error', 'Pick one of your releases to move the listens to.');
+                flash('error', t('Pick one of your releases to move the listens to.'));
                 redirect($back);
             }
         }
@@ -890,18 +903,19 @@ if ($user || $profileOwner !== null) {
             $res = \App\Services\ListenMoves::move($db, $uid, $ids, $to);
         } catch (Throwable $e) {
             if ($created) $db->prepare('DELETE FROM releases WHERE id=?')->execute([$to]);
-            flash('error', 'Nothing was moved: ' . $e->getMessage());
+            flash('error', t('Nothing was moved: {error}', ['error' => $e->getMessage()]));
             redirect($back);
         }
         if ($res['moved'] === 0) {
             if ($created) $db->prepare('DELETE FROM releases WHERE id=?')->execute([$to]);
-            flash('error', 'Nothing was moved: the selected listens are already on that release.');
+            flash('error', t('Nothing was moved: the selected listens are already on that release.'));
             redirect($back);
         }
         $dq = $db->prepare('SELECT title FROM releases WHERE id=?'); $dq->execute([$to]); $destTitle = (string)$dq->fetchColumn(); $dq->closeCursor();
         $n = $res['moved'];
-        flash('success', 'Moved ' . number_format($n) . ($n === 1 ? ' listen' : ' listens') . ' to “' . $destTitle . '”' . ($created ? ' (a new release with its own page)' : '')
-            . '. Later scrobbles are not affected. You can undo this in Settings › Merges.');
+        flash('success', ($created ? tn($n, 'Moved {n} listen to “{title}” (a new release with its own page).', 'Moved {n} listens to “{title}” (a new release with its own page).', ['title' => $destTitle])
+                                    : tn($n, 'Moved {n} listen to “{title}”.', 'Moved {n} listens to “{title}”.', ['title' => $destTitle]))
+            . ' ' . t('Later scrobbles are not affected. You can undo this in Settings › Merges.'));
         redirect($back);
     }
     /* Undo a move of listens (Settings › Merges): they go back where they were. */
@@ -923,7 +937,7 @@ if ($user || $profileOwner !== null) {
         $type = (string)($_GET['type'] ?? '');
         if ($type !== 'listens') {
             // Results by kind: artists, releases and tracks whose name contains the term (a few of each, or one kind in full, 100 a page).
-            $pageTitle = 'Search: ' . $search;
+            $pageTitle = t('Search: {q}', ['q' => $search]);
             $sections = [];
             if (in_array($type, \App\Services\Search::KINDS, true)) {
                 $pageNum = max(1, min(1000, (int)($_GET['page'] ?? 1)));
@@ -952,7 +966,7 @@ if ($user || $profileOwner !== null) {
         }
         unset($row);
         $rows = \App\Services\Library::withArtistLists($db, $uid, $rows);
-        $pageTitle = $search !== '' ? 'Search: ' . $search : null;
+        $pageTitle = $search !== '' ? t('Search: {q}', ['q' => $search]) : null;
         page('Listening history', 'history', compact('pageTitle', 'rows','search','pageNum','perPage','count'));
         exit;
     }
@@ -990,7 +1004,7 @@ if ($user || $profileOwner !== null) {
         if (!empty($_POST['dismiss_candidates'])) {
             $db->prepare('DELETE FROM release_candidates WHERE release_id=?')->execute([$rid]);
             $db->prepare('UPDATE releases SET last_error=NULL WHERE id=?')->execute([$rid]);
-            flash('success', 'Suggestions dismissed.');
+            flash('success', t('Suggestions dismissed.'));
             review_continue($db, $uid, 'releases');
             redirect('/release/' . $rid);
         }
@@ -1008,13 +1022,13 @@ if ($user || $profileOwner !== null) {
                     $db->prepare('DELETE FROM metadata_jobs WHERE release_mbid=?')->execute([$oldMbid]);   // fetched again if it is ever used again
                 }
             }
-            flash('success', 'Release MBID deleted. Scrobbles and the workers will not fill it in again; use Refresh or Edit MBID to set one.');
+            flash('success', t('Release MBID deleted. Scrobbles and the workers will not fill it in again; use Refresh or Edit MBID to set one.'));
             review_continue($db, $uid, 'releases');
             redirect('/release/' . $rid);
         }
         $newMbid = mbid_from_input((string)($_POST['mbid'] ?? ''), 'release');
         if ($newMbid === '') {
-            flash('error', 'Enter a release MBID or a MusicBrainz release link (https://musicbrainz.org/release/...).');
+            flash('error', t('Enter a release MBID or a MusicBrainz release link (https://musicbrainz.org/release/...).'));
             redirect('/release/' . $rid);
         }
         $q = $db->prepare('SELECT title, artist_id FROM releases WHERE id=?'); $q->execute([$rid]); $rinfo = $q->fetch();
@@ -1046,16 +1060,16 @@ if ($user || $profileOwner !== null) {
                     $mergeError = $e->getMessage();
                 }
             } else {
-                $mergeError = $isVarious === false ? 'on MusicBrainz this release is not credited to Various Artists' : 'MusicBrainz could not say whether this release is credited to Various Artists, try again later';
+                $mergeError = $isVarious === false ? t('on MusicBrainz this release is not credited to Various Artists') : t('MusicBrainz could not say whether this release is credited to Various Artists, try again later');
             }
         }
         // Metadata and cover are fetched once the page has its answer: MusicBrainz and the Cover Art Archive can take a while.
         metadata_fetch_after_response($db, $newMbid);
         if ($mergedN > 0) {
-            flash('success', 'Release MBID updated, and the ' . $mergedN . ' other ' . ($mergedN === 1 ? 'release' : 'releases') . ' with this title merged into this one, marked as Various Artists. Its tracks keep their own artists.');
+            flash('success', tn($mergedN, 'Release MBID updated, and the {n} other release with this title merged into this one, marked as Various Artists. Its tracks keep their own artists.', 'Release MBID updated, and the {n} other releases with this title merged into this one, marked as Various Artists. Its tracks keep their own artists.'));
         } else {
-            flash('success', 'Release MBID updated' . ($alsoN > 0 ? ', also for ' . $alsoN . ' other ' . ($alsoN === 1 ? 'release' : 'releases') . ' with this title' : '') . '.'
-                . ($mergeError !== '' ? ' They were not merged, nothing was changed there: ' . $mergeError : ''));
+            flash('success', ($alsoN > 0 ? tn($alsoN, 'Release MBID updated, also for {n} other release with this title.', 'Release MBID updated, also for {n} other releases with this title.') : t('Release MBID updated.'))
+                . ($mergeError !== '' ? ' ' . t('They were not merged, nothing was changed there: {reason}', ['reason' => $mergeError]) : ''));
         }
         review_continue($db, $uid, 'releases');
         redirect('/release/' . $rid);
@@ -1069,7 +1083,7 @@ if ($user || $profileOwner !== null) {
             $q->execute([(int)$m[1]]);
             $mbid = strtolower(trim((string)$q->fetchColumn()));
             $q->closeCursor();
-            if (!preg_match('/^[a-f0-9-]{36}$/', $mbid)) batch_respond(['ok' => false, 'error' => 'This release has no MusicBrainz ID yet.']);
+            if (!preg_match('/^[a-f0-9-]{36}$/', $mbid)) batch_respond(['ok' => false, 'error' => t('This release has no MusicBrainz ID yet.')]);
             try {
                 $editions = release_group_editions($db, $mbid);
             } catch (PermanentFailure $e) {
@@ -1127,10 +1141,10 @@ if ($user || $profileOwner !== null) {
             $res = release_run_batch($db, [['id' => $rid, 'title' => (string)($rrow['title'] ?? ''), 'artist_id' => (int)($rrow['artist_id'] ?? 0), 'artist_name' => (string)($rrow['artist_name'] ?? '')]]);
             session_reopen();
             $line = $res['lines'][0] ?? null;
-            if ($res['ok']) flash('success', 'Release MBID found.');
-            elseif ($res['review']) flash('success', 'Several possible releases found on MusicBrainz. Pick the right one in the list below.');
-            elseif ($res['backoff']) flash('error', 'MusicBrainz is rate limiting requests right now. Try again in a minute.');
-            else flash('error', trim(ltrim((string)($line['text'] ?? 'Lookup failed'), ': ')) . '. You can set the MBID by hand with Edit MBID.');
+            if ($res['ok']) flash('success', t('Release MBID found.'));
+            elseif ($res['review']) flash('success', t('Several possible releases found on MusicBrainz. Pick the right one in the list below.'));
+            elseif ($res['backoff']) flash('error', t('MusicBrainz is rate limiting requests right now. Try again in a minute.'));
+            else flash('error', t('{reason}. You can set the MBID by hand with Edit MBID.', ['reason' => trim(ltrim((string)($line['text'] ?? t('Lookup failed')), ': '))]));
             redirect('/release/' . $rid);
         }
         // Through the worker code (paced, retried, one MusicBrainz worker at a time): wait for a job's current batch to finish
@@ -1141,18 +1155,18 @@ if ($user || $profileOwner !== null) {
         session_reopen();
         if ($res['ok'] < 1) {
             $line = $res['lines'][0] ?? null;
-            flash('error', 'Refresh failed: ' . ($res['backoff'] ? 'MusicBrainz is rate limiting requests right now. Try again in a minute.' : trim(ltrim((string)($line['text'] ?? 'unknown error'), ': '))));
+            flash('error', t('Refresh failed: {error}', ['error' => $res['backoff'] ? t('MusicBrainz is rate limiting requests right now. Try again in a minute.') : trim(ltrim((string)($line['text'] ?? t('unknown error')), ': '))]));
             redirect('/release/' . $rid);
         }
         $db->prepare('UPDATE releases SET mbid=? WHERE id=? AND (mbid IS NULL OR mbid=?)')->execute([$mbid, $rid, '']);   // an MBID found in the scrobbles
         $q = $db->prepare('SELECT * FROM release_cache WHERE release_mbid=?'); $q->execute([$mbid]); $c = $q->fetch() ?: []; $q->closeCursor();
-        $info = "Release refreshed:\n";
-        $info .= 'MBID: '.$mbid."\n";
-        $info .= 'Title: '.($c['release_title'] ?? '')."\n";
-        $info .= 'Artist: '.($c['artist_credit'] ?? '')."\n";
-        $info .= 'Date: '.($c['release_date'] ?? '')."\n";
-        $info .= 'Release group MBID: '.($c['release_group_mbid'] ?? '')."\n";
-        $info .= 'Artwork file: '.(string)($c['artwork_file'] ?? '')."\n";
+        $info = t('Release refreshed:') . "\n";
+        $info .= t('MBID:') . ' ' . $mbid . "\n";
+        $info .= t('Title:') . ' ' . ($c['release_title'] ?? '') . "\n";
+        $info .= t('Artist:') . ' ' . ($c['artist_credit'] ?? '') . "\n";
+        $info .= t('Date:') . ' ' . ($c['release_date'] ?? '') . "\n";
+        $info .= t('Release group MBID:') . ' ' . ($c['release_group_mbid'] ?? '') . "\n";
+        $info .= t('Artwork file:') . ' ' . (string)($c['artwork_file'] ?? '') . "\n";
         flash('success',$info);
         redirect('/release/' . $rid);
     }
@@ -1162,7 +1176,7 @@ if ($user || $profileOwner !== null) {
         if (!empty($_POST['dismiss_candidates'])) {
             $db->prepare('DELETE FROM artist_candidates WHERE artist_id=?')->execute([$aid]);
             $db->prepare("UPDATE artists SET last_error=NULL WHERE id=? AND (mbid IS NULL OR mbid='')")->execute([$aid]);
-            flash('success', 'Suggestions dismissed.');
+            flash('success', t('Suggestions dismissed.'));
             review_continue($db, $uid, 'artists');
             redirect('/artist/' . $aid);
         }
@@ -1171,13 +1185,13 @@ if ($user || $profileOwner !== null) {
             // '' (not NULL) means "looked up, nothing": the workers do not search it again. The lock stops scrobbles from putting one back.
             $db->prepare("UPDATE artists SET mbid='', last_error=NULL, mbid_locked=1 WHERE id=?")->execute([$aid]);
             $db->prepare('DELETE FROM artist_candidates WHERE artist_id=?')->execute([$aid]);
-            flash('success', 'Artist MBID deleted. Scrobbles and the workers will not fill it in again; use Refresh or Edit MBID to set one.');
+            flash('success', t('Artist MBID deleted. Scrobbles and the workers will not fill it in again; use Refresh or Edit MBID to set one.'));
             review_continue($db, $uid, 'artists');
             redirect('/artist/' . $aid);
         }
         $newMbid = mbid_from_input($rawMbid, 'artist');
         if ($newMbid === '') {
-            flash('error', 'Enter an artist MBID or a MusicBrainz artist link (https://musicbrainz.org/artist/...).');
+            flash('error', t('Enter an artist MBID or a MusicBrainz artist link (https://musicbrainz.org/artist/...).'));
             redirect('/artist/' . $aid);
         }
         // A left-over row that nothing uses, or one merged into this artist, gives the MBID up; another artist keeps it.
@@ -1187,13 +1201,13 @@ if ($user || $profileOwner !== null) {
             $hq->execute([(int)$holder]);
             $holderName = (string)$hq->fetchColumn();
             $hq->closeCursor();
-            flash('error_html', 'That MBID already belongs to another artist: <a href="' . e(artist_href((int)$holder, $holderName)) . '">'
-                . e($holderName !== '' ? $holderName : 'artist') . ' (#' . (int)$holder . ')</a>. They are the same artist. Merge the two artists, or enter another MBID.');
+            flash('error_html', e(t('That MBID already belongs to another artist:')) . ' <a href="' . e(artist_href((int)$holder, $holderName)) . '">'
+                . e($holderName !== '' ? $holderName : t('artist')) . ' (#' . (int)$holder . ')</a>. ' . e(t('They are the same artist. Merge the two artists, or enter another MBID.')));
             redirect('/artist/' . $aid);
         }
         $db->prepare('UPDATE artists SET mbid=?, last_error=NULL, mbid_locked=0 WHERE id=?')->execute([$newMbid, $aid]);
         $db->prepare('DELETE FROM artist_candidates WHERE artist_id=?')->execute([$aid]);
-        flash('success','Artist MBID updated.');
+        flash('success', t('Artist MBID updated.'));
         review_continue($db, $uid, 'artists');
         redirect('/artist/' . $aid);
     }
@@ -1205,7 +1219,7 @@ if ($user || $profileOwner !== null) {
         // Close it before the slow MusicBrainz calls: a half-read query keeps an old snapshot of the database, and once anyone else
         // writes meanwhile (a job, a scrobble), every write of this request fails at once with "database is locked".
         $q->closeCursor();
-        if (!$row) { flash('error', 'Artist not found.'); redirect('/artists'); }
+        if (!$row) { flash('error', t('Artist not found.')); redirect('/artists'); }
         $mbid = strtolower(trim((string)($row['mbid'] ?? '')));
         try {
             if (preg_match('/^[a-f0-9-]{36}$/', $mbid)) {
@@ -1214,12 +1228,12 @@ if ($user || $profileOwner !== null) {
                 if ($r['body'] === false || $r['status'] !== 200) throw new RuntimeException($r['error'] ?: 'MusicBrainz HTTP ' . $r['status']);
                 $data = json_decode((string)$r['body'], true, 512, JSON_THROW_ON_ERROR);
                 $db->prepare('UPDATE artists SET last_error=NULL WHERE id=?')->execute([$aid]);
-                $info = "Artist checked on MusicBrainz (MBID unchanged):\n";
-                $info .= 'MBID: ' . $mbid . "\n";
-                $info .= 'Name: ' . (string)($data['name'] ?? '') . "\n";
-                if (!empty($data['disambiguation'])) $info .= 'Disambiguation: ' . (string)$data['disambiguation'] . "\n";
-                if (!empty($data['type'])) $info .= 'Type: ' . (string)$data['type'] . "\n";
-                if (!empty($data['country'])) $info .= 'Country: ' . (string)$data['country'] . "\n";
+                $info = t('Artist checked on MusicBrainz (MBID unchanged):') . "\n";
+                $info .= t('MBID:') . ' ' . $mbid . "\n";
+                $info .= t('Name:') . ' ' . (string)($data['name'] ?? '') . "\n";
+                if (!empty($data['disambiguation'])) $info .= t('Disambiguation:') . ' ' . (string)$data['disambiguation'] . "\n";
+                if (!empty($data['type'])) $info .= t('Type:') . ' ' . (string)$data['type'] . "\n";
+                if (!empty($data['country'])) $info .= t('Country:') . ' ' . (string)$data['country'] . "\n";
                 flash('success', $info);
             } else {
                 // No single MBID yet: look it up (a combined credit "A & B" is split and every artist is looked up).
@@ -1227,19 +1241,19 @@ if ($user || $profileOwner !== null) {
                 $line = $res['lines'][0] ?? null;
 
                 if ($res['ok'] > 0) {
-                    flash('success', 'Found on MusicBrainz.');
+                    flash('success', t('Found on MusicBrainz.'));
                 } elseif ($res['review'] > 0) {
-                    flash('success', 'Several MusicBrainz artists could match. Pick the right one in the list below.');
+                    flash('success', t('Several MusicBrainz artists could match. Pick the right one in the list below.'));
                 } elseif ($res['backoff']) {
-                    flash('error', 'MusicBrainz is rate limiting requests right now. Try again in a minute.');
+                    flash('error', t('MusicBrainz is rate limiting requests right now. Try again in a minute.'));
                 } else {
-                    flash('error', trim(ltrim((string)($line['text'] ?? 'Lookup failed'), ': ')) . '. You can set the MBID by hand with Edit MBID.');
+                    flash('error', t('{reason}. You can set the MBID by hand with Edit MBID.', ['reason' => trim(ltrim((string)($line['text'] ?? t('Lookup failed')), ': '))]));
                 }
             }
         } catch (UpstreamThrottled $e) {
-            flash('error', 'MusicBrainz is rate limiting requests right now. Try again in a minute.');
+            flash('error', t('MusicBrainz is rate limiting requests right now. Try again in a minute.'));
         } catch (Throwable $e) {
-            flash('error', 'Refresh failed: ' . $e->getMessage());
+            flash('error', t('Refresh failed: {error}', ['error' => $e->getMessage()]));
         }
         redirect('/artist/' . $aid);
     }
@@ -1252,7 +1266,7 @@ if ($user || $profileOwner !== null) {
         $q = $db->prepare('SELECT 1 FROM artist_credits WHERE artist_id = ? AND position = ?');
         $q->execute([$aid, $position]);
         if (!$q->fetchColumn()) {
-            flash('error', 'That credited artist no longer exists.');
+            flash('error', t('That credited artist no longer exists.'));
             redirect('/artist/' . $aid);
         }
 
@@ -1260,7 +1274,7 @@ if ($user || $profileOwner !== null) {
             $db->prepare('DELETE FROM artist_credit_candidates WHERE artist_id = ? AND position = ?')->execute([$aid, $position]);
             \App\Services\ArtistCredits::setError($db, $aid, $position, 'No match chosen');
             \App\Services\ArtistCredits::refreshStatus($db, $aid);
-            flash('success', 'Suggestions dismissed.');
+            flash('success', t('Suggestions dismissed.'));
             review_continue($db, $uid, 'artists');
             redirect('/artist/' . $aid);
         }
@@ -1268,25 +1282,25 @@ if ($user || $profileOwner !== null) {
         if (!empty($_POST['none'])) {
             \App\Services\ArtistCredits::deleteMbid($db, $aid, $position, 'Not on MusicBrainz');
             \App\Services\ArtistCredits::refreshStatus($db, $aid);
-            flash('success', 'Marked as not on MusicBrainz. It is not looked up; use Set to enter an MBID.');
+            flash('success', t('Marked as not on MusicBrainz. It is not looked up; use Set to enter an MBID.'));
             redirect('/artist/' . $aid);
         }
         if (!empty($_POST['delete'])) {
             \App\Services\ArtistCredits::deleteMbid($db, $aid, $position);
             \App\Services\ArtistCredits::refreshStatus($db, $aid);
-            flash('success', 'MBID deleted. It is not looked up again for this credited artist; use Set to enter one.');
+            flash('success', t('MBID deleted. It is not looked up again for this credited artist; use Set to enter one.'));
             redirect('/artist/' . $aid);
         }
 
         $mbid = mbid_from_input((string)($_POST['mbid'] ?? ''), 'artist');
         if ($mbid === '') {
-            flash('error', 'Enter an artist MBID or a MusicBrainz artist link (https://musicbrainz.org/artist/...).');
+            flash('error', t('Enter an artist MBID or a MusicBrainz artist link (https://musicbrainz.org/artist/...).'));
             redirect('/artist/' . $aid);
         }
 
         \App\Services\ArtistCredits::setMbid($db, $aid, $position, $mbid);
         \App\Services\ArtistCredits::refreshStatus($db, $aid);
-        flash('success', 'Artist MBID saved.');
+        flash('success', t('Artist MBID saved.'));
         review_continue($db, $uid, 'artists');
         redirect('/artist/' . $aid);
     }
@@ -1305,7 +1319,7 @@ if ($user || $profileOwner !== null) {
         if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
         $kind = (string)($_GET['kind'] ?? '');
         $cid = (int)($_GET['id'] ?? 0);
-        if ((!in_array($kind, \App\Services\Merger::KINDS, true) && $kind !== 'label') || $cid < 1) json_response(['ok' => false, 'error' => 'Bad request.'], 400);
+        if ((!in_array($kind, \App\Services\Merger::KINDS, true) && $kind !== 'label') || $cid < 1) json_response(['ok' => false, 'error' => t('Bad request.')], 400);
         try {
             if ($kind === 'label') json_response(['ok' => true, 'results' => \App\Services\Labels::mergeSearch($db, $uid, $cid, (string)($_GET['q'] ?? ''), 10)]);
             json_response(['ok' => true, 'results' => \App\Services\Merger::search($db, $uid, $kind, $cid, (string)($_GET['q'] ?? ''), $kind === 'release' ? 100 : 10)]);
@@ -1320,16 +1334,16 @@ if ($user || $profileOwner !== null) {
         $back = \App\Services\Merger::url($db, $kind, $id, $uid) ?? '/' . $kind . 's';
         // Resetting only deletes this user's own rename, so it is allowed even once the item has left the history (e.g. after a merge).
         if (empty($_POST['reset']) && !\App\Services\Merger::inLibrary($db, $uid, $kind, $id)) {
-            flash('error', 'You can only rename items from your own listening history.');
+            flash('error', t('You can only rename items from your own listening history.'));
             redirect($back);
         }
         try {
             if (!empty($_POST['reset'])) {
                 \App\Services\UserNames::reset($db, $uid, $kind, $id);
-                flash('success', 'Name restored to the original.');
+                flash('success', t('Name restored to the original.'));
             } else {
                 \App\Services\UserNames::set($db, $uid, $kind, $id, (string)($_POST['name'] ?? ''));
-                flash('success', 'Name saved. It only changes in your library.');
+                flash('success', t('Name saved. It only changes in your library.'));
             }
         } catch (InvalidArgumentException $e) {
             flash('error', $e->getMessage());
@@ -1352,42 +1366,42 @@ if ($user || $profileOwner !== null) {
         $back = ($fromArtist > 0 ? \App\Services\Merger::url($db, 'artist', $fromArtist) : null) ?? '/artists';
         $rid = (int)($_POST['release_id'] ?? 0);
         $trackIds = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['track_ids'] ?? [])), static fn(int $v): bool => $v > 0)));
-        if ($trackIds === []) { flash('error', 'Select at least one track.'); redirect($back); }
+        if ($trackIds === []) { flash('error', t('Select at least one track.')); redirect($back); }
         // A MusicBrainz release instead of one of the library: the release with that MBID, or a new one read from MusicBrainz.
         $newMbid = '';
         if ($rid === 0 && trim((string)($_POST['release_mbid'] ?? '')) !== '') {
             $newMbid = mbid_from_input((string)$_POST['release_mbid'], 'release');
-            if ($newMbid === '') { flash('error', 'That is not a MusicBrainz release MBID or link (https://musicbrainz.org/release/...).'); redirect($back); }
+            if ($newMbid === '') { flash('error', t('That is not a MusicBrainz release MBID or link (https://musicbrainz.org/release/...).')); redirect($back); }
             try {
                 $rid = release_for_mbid($db, $uid, $newMbid, $fromArtist);
             } catch (Throwable $e) {
-                flash('error', 'Nothing was assigned: ' . $e->getMessage());
+                flash('error', t('Nothing was assigned: {error}', ['error' => $e->getMessage()]));
                 redirect($back);
             }
         }
         $release = $rid > 0 ? \App\Services\Merger::find($db, 'release', $rid) : null;
         if (!$release || ($newMbid === '' && !\App\Services\Merger::inLibrary($db, $uid, 'release', $rid))) {
-            flash('error', 'Pick one of your releases to assign the tracks to.');
+            flash('error', t('Pick one of your releases to assign the tracks to.'));
             redirect($back);
         }
         try {
             $res = \App\Services\Merger::assignTracks($db, $uid, $trackIds, $rid);
         } catch (Throwable $e) {
-            flash('error', 'Assigning failed, nothing was changed: ' . $e->getMessage());
+            flash('error', t('Assigning failed, nothing was changed: {error}', ['error' => $e->getMessage()]));
             redirect($back);
         }
         if ($res['tracks'] === 0) {
-            flash('error', 'None of the selected tracks could be assigned (they may already be on a release).');
+            flash('error', t('None of the selected tracks could be assigned (they may already be on a release).'));
             redirect($back);
         }
         $note = '';
         if (!\App\Services\Library::isVarious($db, $uid, $rid)) {
             $credited = array_column(\App\Services\Library::releaseArtists($db, $uid, $rid), 'id');
             if (array_diff($res['artist_ids'], $credited) !== []) {
-                $note = ' Some of these tracks are by artists this release is not credited to: use "Edit artists" on the release page, or mark it as Various Artists if it is a compilation.';
+                $note = ' ' . t('Some of these tracks are by artists this release is not credited to: use "Edit artists" on the release page, or mark it as Various Artists if it is a compilation.');
             }
         }
-        flash('success', $res['tracks'] . ($res['tracks'] === 1 ? ' track' : ' tracks') . ' assigned to "' . $release['label'] . '". Each keeps its own artist.' . $note);
+        flash('success', tn($res['tracks'], '{n} track assigned to "{release}". Each keeps its own artist.', '{n} tracks assigned to "{release}". Each keeps its own artist.', ['release' => $release['label']]) . $note);
         if ($newMbid !== '') {   // its details and cover, in the background, unless they are already there
             $q = $db->prepare('SELECT 1 FROM release_cache WHERE release_mbid=?'); $q->execute([$newMbid]); $cached = $q->fetchColumn(); $q->closeCursor();
             if (!$cached) metadata_fetch_after_response($db, $newMbid);
@@ -1402,22 +1416,21 @@ if ($user || $profileOwner !== null) {
         $back = ($fromRelease > 0
             ? \App\Services\Merger::url($db, 'release', $fromRelease, $uid)
             : ($trackIds !== [] ? \App\Services\Merger::url($db, 'track', $trackIds[0], $uid) : null)) ?? '/tracks';
-        if ($trackIds === []) { flash('error', 'Select at least one track.'); redirect($back); }
+        if ($trackIds === []) { flash('error', t('Select at least one track.')); redirect($back); }
         foreach ($trackIds as $tid) {
             if (\App\Services\Merger::find($db, 'track', $tid) === null || !\App\Services\Merger::inLibrary($db, $uid, 'track', $tid)) {
-                flash('error', 'One of the tracks is not in your library.');
+                flash('error', t('One of the tracks is not in your library.'));
                 redirect($back);
             }
         }
-        $count = count($trackIds) === 1 ? '1 track' : count($trackIds) . ' tracks';
-        if (!empty($_POST['reset'])) {
+                if (!empty($_POST['reset'])) {
             \App\Services\Library::resetTrackArtists($db, $uid, $trackIds);
-            flash('success', 'Artists of ' . $count . ' restored to the original artist.');
+            flash('success', tn(count($trackIds), 'Artists of {n} track restored to the original artist.', 'Artists of {n} tracks restored to the original artist.'));
             redirect($back);
         }
         $mode = ($_POST['mode'] ?? 'set') === 'add' ? 'add' : 'set';
         $entries = artist_entries();
-        if ($entries === []) { flash('error', 'A track needs at least one artist.'); redirect($back); }
+        if ($entries === []) { flash('error', t('A track needs at least one artist.')); redirect($back); }
         $current = \App\Services\Library::trackArtists($db, $uid, $trackIds);
         foreach ($entries as $en) {   // check everything before creating anything
             if ($en['id'] !== null) {
@@ -1426,11 +1439,11 @@ if ($user || $profileOwner !== null) {
                     if (!in_array($en['id'], array_column($current[$tid] ?? [], 'id'), true)) { $onEveryTrack = false; break; }
                 }
                 if (\App\Services\Merger::find($db, 'artist', $en['id']) === null || (!$onEveryTrack && !\App\Services\Library::artistUsable($db, $uid, $en['id']))) {
-                    flash('error', 'One of the artists is not in your library.');
+                    flash('error', t('One of the artists is not in your library.'));
                     redirect($back);
                 }
             } elseif ($en['mbid'] !== '' && mbid_from_input($en['mbid'], 'artist') === '') {
-                flash('error', 'The MBID of "' . $en['name'] . '" is not a MusicBrainz artist MBID or link.');
+                flash('error', t('The MBID of "{name}" is not a MusicBrainz artist MBID or link.', ['name' => $en['name']]));
                 redirect($back);
             }
         }
@@ -1448,7 +1461,7 @@ if ($user || $profileOwner !== null) {
             }
         }
         $changed = \App\Services\Library::setTrackArtists($db, $uid, $trackIds, $ids, $mode);
-        flash('success', ($mode === 'add' ? 'Artists added to ' : 'Artists saved on ') . $changed . ($changed === 1 ? ' track' : ' tracks') . '. The artists of their releases are unchanged.');
+        flash('success', $mode === 'add' ? tn($changed, 'Artists added to {n} track. The artists of their releases are unchanged.', 'Artists added to {n} tracks. The artists of their releases are unchanged.') : tn($changed, 'Artists saved on {n} track. The artists of their releases are unchanged.', 'Artists saved on {n} tracks. The artists of their releases are unchanged.'));
         redirect($back);
     }
     /* Edit the artists a release is credited to (this user only). Tracks keep their own artists. */
@@ -1457,32 +1470,32 @@ if ($user || $profileOwner !== null) {
         $rid = (int)$m[1];
         $back = \App\Services\Merger::url($db, 'release', $rid, $uid) ?? '/releases';
         if (!\App\Services\Merger::inLibrary($db, $uid, 'release', $rid)) {
-            flash('error', 'You can only change releases from your own listening history.');
+            flash('error', t('You can only change releases from your own listening history.'));
             redirect($back);
         }
         if (\App\Services\Library::isVarious($db, $uid, $rid)) {
-            flash('error', 'This release is marked as Various Artists: its artists are the artists of its tracks. Unmark it first to choose its artists by hand.');
+            flash('error', t('This release is marked as Various Artists: its artists are the artists of its tracks. Unmark it first to choose its artists by hand.'));
             redirect($back);
         }
         if (!empty($_POST['reset'])) {
             \App\Services\Library::resetReleaseArtists($db, $uid, $rid);
-            flash('success', 'Release artists restored to the original artist.');
+            flash('success', t('Release artists restored to the original artist.'));
             redirect($back);
         }
         $entries = artist_entries();
         if ($entries === []) {
-            flash('error', 'A release needs at least one artist. For a compilation, mark it as Various Artists instead.');
+            flash('error', t('A release needs at least one artist. For a compilation, mark it as Various Artists instead.'));
             redirect($back);
         }
         $current = array_column(\App\Services\Library::releaseArtists($db, $uid, $rid), 'id');
         foreach ($entries as $en) {   // check everything before creating anything
             if ($en['id'] !== null) {
                 if (\App\Services\Merger::find($db, 'artist', $en['id']) === null || (!in_array($en['id'], $current, true) && !\App\Services\Library::artistUsable($db, $uid, $en['id']))) {
-                    flash('error', 'One of the artists is not in your library.');
+                    flash('error', t('One of the artists is not in your library.'));
                     redirect($back);
                 }
             } elseif ($en['mbid'] !== '' && mbid_from_input($en['mbid'], 'artist') === '') {
-                flash('error', 'The MBID of "' . $en['name'] . '" is not a MusicBrainz artist MBID or link.');
+                flash('error', t('The MBID of "{name}" is not a MusicBrainz artist MBID or link.', ['name' => $en['name']]));
                 redirect($back);
             }
         }
@@ -1500,7 +1513,7 @@ if ($user || $profileOwner !== null) {
             }
         }
         \App\Services\Library::setReleaseArtists($db, $uid, $rid, $ids);
-        flash('success', 'Release artists saved. The artists of its tracks are unchanged.');
+        flash('success', t('Release artists saved. The artists of its tracks are unchanged.'));
         redirect($back);
     }
     /* Credited artists defined by hand: "Pedro Lima E Os Leonenses" => Pedro Lima + Os Leonenses, whatever the name looks like. */
@@ -1508,10 +1521,10 @@ if ($user || $profileOwner !== null) {
         verify_csrf();
         $aid = (int)$m[1];
         $back = '/artist/' . $aid;
-        if (\App\Services\Merger::find($db, 'artist', $aid) === null) { flash('error', 'Artist not found.'); redirect('/artists'); }
+        if (\App\Services\Merger::find($db, 'artist', $aid) === null) { flash('error', t('Artist not found.')); redirect('/artists'); }
         if (!empty($_POST['remove'])) {
             \App\Services\ArtistCredits::clear($db, $aid);
-            flash('success', 'Credited artists removed. The name is parsed automatically again.');
+            flash('success', t('Credited artists removed. The name is parsed automatically again.'));
             redirect($back);
         }
         $parts = [];
@@ -1532,11 +1545,11 @@ if ($user || $profileOwner !== null) {
                 $creditNone = strtolower($en['mbid']) === 'none';   // "Not on MusicBrainz" ticked
                 $creditMbid = $en['mbid'] === '' || $creditNone ? '' : mbid_from_input($en['mbid'], 'artist');
                 if ($en['mbid'] !== '' && !$creditNone && $creditMbid === '') {
-                    flash('error', 'The MBID of "' . $creditName . '" is not a MusicBrainz artist MBID or link.');
+                    flash('error', t('The MBID of "{name}" is not a MusicBrainz artist MBID or link.', ['name' => $creditName]));
                     redirect($back);
                 }
             }
-            if (mb_strlen($creditName, 'UTF-8') > 255) { flash('error', 'A name is too long (255 characters at most).'); redirect($back); }
+            if (mb_strlen($creditName, 'UTF-8') > 255) { flash('error', t('A name is too long (255 characters at most).')); redirect($back); }
             $key = \App\Services\Library::lookupKey($creditName);
             if (isset($seen[$key])) continue;   // the same artist twice counts once
             $seen[$key] = true;
@@ -1548,10 +1561,10 @@ if ($user || $profileOwner !== null) {
             $parts[] = $part;
             unset($creditNone);
         }
-        if (count($parts) < 2) { flash('error', 'List at least two different artists.'); redirect($back); }
+        if (count($parts) < 2) { flash('error', t('List at least two different artists.')); redirect($back); }
         $parts = \App\Services\Library::listJoins($parts);   // "A, B & C"
         \App\Services\ArtistCredits::saveManual($db, $aid, $parts);
-        flash('success', 'Credited artists saved. Use "Look up" on the credited artists card to find the missing MusicBrainz artists, or enter their MBIDs.');
+        flash('success', t('Credited artists saved. Use "Look up" on the credited artists card to find the missing MusicBrainz artists, or enter their MBIDs.'));
         redirect($back);
     }
     if ($method === 'POST' && preg_match('#^/artist/(\d+)/credits/lookup$#', $path, $m)) {
@@ -1559,17 +1572,17 @@ if ($user || $profileOwner !== null) {
         $aid = (int)$m[1];
         $back = '/artist/' . $aid;
         $q = $db->prepare('SELECT name FROM artists WHERE id=?'); $q->execute([$aid]); $creditedName = $q->fetchColumn();
-        if ($creditedName === false) { flash('error', 'Artist not found.'); redirect('/artists'); }
-        if (\App\Services\ArtistCredits::forArtist($db, $aid) === []) { flash('error', 'This artist has no credited artists yet.'); redirect($back); }
+        if ($creditedName === false) { flash('error', t('Artist not found.')); redirect('/artists'); }
+        if (\App\Services\ArtistCredits::forArtist($db, $aid) === []) { flash('error', t('This artist has no credited artists yet.')); redirect($back); }
         try {
             batch_started(true);
             artist_credit_run($db, $aid, (string)$creditedName);
             \App\Services\ArtistCredits::refreshStatus($db, $aid);
-            flash('success', 'Credited artists looked up on MusicBrainz.');
+            flash('success', t('Credited artists looked up on MusicBrainz.'));
         } catch (UpstreamThrottled $e) {
-            flash('error', 'MusicBrainz is rate limiting requests right now. Try again in a minute.');
+            flash('error', t('MusicBrainz is rate limiting requests right now. Try again in a minute.'));
         } catch (Throwable $e) {
-            flash('error', 'Lookup failed: ' . $e->getMessage());
+            flash('error', t('Lookup failed: {error}', ['error' => $e->getMessage()]));
         }
         redirect($back);
     }
@@ -1577,9 +1590,9 @@ if ($user || $profileOwner !== null) {
     if ($method === 'POST' && preg_match('#^/artist/(\d+)/credits/hide$#', $path, $m)) {
         verify_csrf();
         $aid = (int)$m[1];
-        if (\App\Services\Merger::find($db, 'artist', $aid) === null) { flash('error', 'Artist not found.'); redirect('/artists'); }
+        if (\App\Services\Merger::find($db, 'artist', $aid) === null) { flash('error', t('Artist not found.')); redirect('/artists'); }
         \App\Services\ArtistCredits::hide($db, $aid);
-        flash('success', 'Credited artists hidden: this is treated as a single artist now. Use "Credited artists" to define some again.');
+        flash('success', t('Credited artists hidden: this is treated as a single artist now. Use "Credited artists" to define some again.'));
         redirect('/artist/' . $aid);
     }
     /* Artists that share a name: which one name-only scrobbles go to for THIS user (default: the oldest). */
@@ -1589,15 +1602,15 @@ if ($user || $profileOwner !== null) {
         $back = '/artist/' . $aid;
         $q = $db->prepare('SELECT name FROM artists WHERE id=?'); $q->execute([$aid]); $sharedName = $q->fetchColumn();
         if ($sharedName === false || !\App\Services\Merger::inLibrary($db, $uid, 'artist', $aid)) {
-            flash('error', 'You can only choose among artists of your own listening history.');
+            flash('error', t('You can only choose among artists of your own listening history.'));
             redirect($back);
         }
         if (!empty($_POST['clear'])) {
             $db->prepare('DELETE FROM user_artist_defaults WHERE user_id=? AND name=?')->execute([$uid, (string)$sharedName]);
-            flash('success', 'Scrobbles named "' . $sharedName . '" without an MBID go to the oldest artist of that name again.');
+            flash('success', t('Scrobbles named "{name}" without an MBID go to the oldest artist of that name again.', ['name' => $sharedName]));
         } else {
             $db->prepare('INSERT INTO user_artist_defaults (user_id, name, artist_id) VALUES (?,?,?) ON CONFLICT(user_id, name) DO UPDATE SET artist_id = excluded.artist_id')->execute([$uid, (string)$sharedName, $aid]);
-            flash('success', 'New scrobbles named "' . $sharedName . '" without an MBID now go to this artist. Scrobbles that carry an MBID always go to the artist that has it.');
+            flash('success', t('New scrobbles named "{name}" without an MBID now go to this artist. Scrobbles that carry an MBID always go to the artist that has it.', ['name' => $sharedName]));
         }
         redirect($back);
     }
@@ -1608,18 +1621,18 @@ if ($user || $profileOwner !== null) {
         $back = \App\Services\Merger::url($db, 'artist', $from) ?? '/artists';
         $releaseIds = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['release_ids'] ?? [])), static fn(int $v): bool => $v > 0)));
         $trackIds = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['track_ids'] ?? [])), static fn(int $v): bool => $v > 0)));
-        if ($releaseIds === [] && $trackIds === []) { flash('error', 'Select at least one release or track.'); redirect($back); }
-        if (!\App\Services\Merger::inLibrary($db, $uid, 'artist', $from)) { flash('error', 'You can only move items of your own listening history.'); redirect($back); }
+        if ($releaseIds === [] && $trackIds === []) { flash('error', t('Select at least one release or track.')); redirect($back); }
+        if (!\App\Services\Merger::inLibrary($db, $uid, 'artist', $from)) { flash('error', t('You can only move items of your own listening history.')); redirect($back); }
 
         $created = false;
         if (($_POST['dest'] ?? 'existing') === 'new') {
             $q = $db->prepare('SELECT name FROM artists WHERE id=?'); $q->execute([$from]); $sharedName = (string)$q->fetchColumn();
             $newName = trim(preg_replace('/\s+/u', ' ', (string)($_POST['new_name'] ?? '')) ?? '');
             if ($newName === '') $newName = $sharedName;
-            if (mb_strlen($newName, 'UTF-8') > 255) { flash('error', 'The name is too long (255 characters at most).'); redirect($back); }
+            if (mb_strlen($newName, 'UTF-8') > 255) { flash('error', t('The name is too long (255 characters at most).')); redirect($back); }
             $rawMbid = trim((string)($_POST['new_mbid'] ?? ''));
             $newMbid = $rawMbid === '' ? '' : mbid_from_input($rawMbid, 'artist');
-            if ($rawMbid !== '' && $newMbid === '') { flash('error', 'Enter an artist MBID or a MusicBrainz artist link, or leave it empty.'); redirect($back); }
+            if ($rawMbid !== '' && $newMbid === '') { flash('error', t('Enter an artist MBID or a MusicBrainz artist link, or leave it empty.')); redirect($back); }
             $to = null;
             if ($newMbid !== '') {   // that MBID is already an artist here: it is the same artist
                 $q = $db->prepare('SELECT id FROM artists WHERE mbid=? ORDER BY id LIMIT 1'); $q->execute([$newMbid]);
@@ -1634,29 +1647,33 @@ if ($user || $profileOwner !== null) {
         } else {
             $to = (int)($_POST['dest_artist_id'] ?? 0);
             if ($to < 1 || \App\Services\Merger::find($db, 'artist', $to) === null || !\App\Services\Merger::inLibrary($db, $uid, 'artist', $to)) {
-                flash('error', 'Pick one of your artists to move the selection to.');
+                flash('error', t('Pick one of your artists to move the selection to.'));
                 redirect($back);
             }
         }
-        if ($to === $from) { flash('error', 'Pick a different artist than the one you are on.'); redirect($back); }
+        if ($to === $from) { flash('error', t('Pick a different artist than the one you are on.')); redirect($back); }
 
         try {
             $res = \App\Services\Merger::moveToArtist($db, $uid, $from, $to, $releaseIds, $trackIds);
         } catch (Throwable $e) {
             if ($created) $db->prepare('DELETE FROM artists WHERE id=?')->execute([$to]);   // nothing moved: do not leave an empty artist behind
-            flash('error', 'Nothing was moved: ' . $e->getMessage());
+            flash('error', t('Nothing was moved: {error}', ['error' => $e->getMessage()]));
             redirect($back);
         }
         if ($res['releases'] + $res['tracks'] === 0) {
             if ($created) $db->prepare('DELETE FROM artists WHERE id=?')->execute([$to]);
-            flash('error', 'None of the selected items could be moved.');
+            flash('error', t('None of the selected items could be moved.'));
             redirect($back);
         }
         $parts = [];
-        if ($res['releases'] > 0) $parts[] = $res['releases'] . ($res['releases'] === 1 ? ' release' : ' releases');
-        if ($res['tracks'] > 0) $parts[] = $res['tracks'] . ($res['tracks'] === 1 ? ' track' : ' tracks');
+        if ($res['releases'] > 0) $parts[] = tn($res['releases'], '{n} release', '{n} releases');
+        if ($res['tracks'] > 0) $parts[] = tn($res['tracks'], '{n} track', '{n} tracks');
         $dq = $db->prepare('SELECT name, mbid FROM artists WHERE id=?'); $dq->execute([$to]); $dest = $dq->fetch();
-        flash('success', 'Moved ' . implode(' and ', $parts) . ' to "' . (string)($dest['name'] ?? '') . '"' . ($created ? ' (a new artist with its own page' . (empty($dest['mbid']) ? ', no MBID yet' : '') . ')' : '') . '. Your listening history follows; later scrobbles of the moved items go there too.');
+        $moved = count($parts) === 2 ? t('{a} and {b}', ['a' => $parts[0], 'b' => $parts[1]]) : (string)($parts[0] ?? '');
+        $movedVars = ['items' => $moved, 'name' => (string)($dest['name'] ?? '')];
+        flash('success', !$created ? t('Moved {items} to "{name}". Your listening history follows; later scrobbles of the moved items go there too.', $movedVars)
+            : (empty($dest['mbid']) ? t('Moved {items} to "{name}" (a new artist with its own page, no MBID yet). Your listening history follows; later scrobbles of the moved items go there too.', $movedVars)
+            : t('Moved {items} to "{name}" (a new artist with its own page). Your listening history follows; later scrobbles of the moved items go there too.', $movedVars)));
         redirect(\App\Services\Merger::url($db, 'artist', $to) ?? $back);
     }
     /* Releases that share a title: which one name-only scrobbles go to for THIS user (default: the oldest). */
@@ -1666,15 +1683,15 @@ if ($user || $profileOwner !== null) {
         $back = \App\Services\Merger::url($db, 'release', $rid, $uid) ?? '/releases';
         $q = $db->prepare('SELECT title, COALESCE(artist_id, 0) AS artist_id FROM releases WHERE id=?'); $q->execute([$rid]); $rr = $q->fetch();
         if (!$rr || !\App\Services\Merger::inLibrary($db, $uid, 'release', $rid)) {
-            flash('error', 'You can only choose among releases of your own listening history.');
+            flash('error', t('You can only choose among releases of your own listening history.'));
             redirect($back);
         }
         if (!empty($_POST['clear'])) {
             $db->prepare('DELETE FROM user_release_defaults WHERE user_id=? AND artist_id=? AND title=?')->execute([$uid, (int)$rr['artist_id'], (string)$rr['title']]);
-            flash('success', 'Scrobbles of "' . $rr['title'] . '" go to the oldest release of that title again.');
+            flash('success', t('Scrobbles of "{title}" go to the oldest release of that title again.', ['title' => $rr['title']]));
         } else {
             $db->prepare('INSERT INTO user_release_defaults (user_id, artist_id, title, release_id) VALUES (?,?,?,?) ON CONFLICT(user_id, artist_id, title) DO UPDATE SET release_id = excluded.release_id')->execute([$uid, (int)$rr['artist_id'], (string)$rr['title'], $rid]);
-            flash('success', 'New scrobbles of "' . $rr['title'] . '" without an MBID now go to this release. Scrobbles that carry a release MBID go to the release that has it.');
+            flash('success', t('New scrobbles of "{title}" without an MBID now go to this release. Scrobbles that carry a release MBID go to the release that has it.', ['title' => $rr['title']]));
         }
         redirect($back);
     }
@@ -1685,12 +1702,12 @@ if ($user || $profileOwner !== null) {
         try {
             $res = \App\Services\ListenCleanup::deleteEmptyRelease($db, $uid, $rid);
         } catch (Throwable $e) {
-            flash('error', 'Nothing was deleted: ' . $e->getMessage());
+            flash('error', t('Nothing was deleted: {error}', ['error' => $e->getMessage()]));
             redirect(\App\Services\Merger::url($db, 'release', $rid, $uid) ?? '/releases');
         }
-        if ($res === null) { flash('error', 'This release has listens, so it cannot be deleted here. Delete its listens from the history, or merge it.'); redirect(\App\Services\Merger::url($db, 'release', $rid, $uid) ?? '/releases'); }
-        if ($res['releases'] === 0) { flash('error', 'The release was kept: ' . (implode('; ', \App\Services\ListenCleanup::releaseBlockers($db, $uid, $rid)) ?: 'something still references it') . '.'); redirect(\App\Services\Merger::url($db, 'release', $rid, $uid) ?? '/releases'); }
-        flash('success', 'Deleted the empty release (' . $res['tracks'] . ' empty track(s) and ' . $res['artists'] . ' unused artist(s) removed with it).');
+        if ($res === null) { flash('error', t('This release has listens, so it cannot be deleted here. Delete its listens from the history, or merge it.')); redirect(\App\Services\Merger::url($db, 'release', $rid, $uid) ?? '/releases'); }
+        if ($res['releases'] === 0) { flash('error', t('The release was kept: {reason}.', ['reason' => implode('; ', \App\Services\ListenCleanup::releaseBlockers($db, $uid, $rid)) ?: t('something still references it')])); redirect(\App\Services\Merger::url($db, 'release', $rid, $uid) ?? '/releases'); }
+        flash('success', t('Deleted the empty release ({tracks} empty track(s) and {artists} unused artist(s) removed with it).', ['tracks' => num($res['tracks']), 'artists' => num($res['artists'])]));
         redirect('/releases');
     }
     if ($method === 'POST' && preg_match('#^/release/(\d+)/move-tracks$#', $path, $m)) {
@@ -1698,19 +1715,19 @@ if ($user || $profileOwner !== null) {
         $from = (int)$m[1];
         $back = \App\Services\Merger::url($db, 'release', $from, $uid) ?? '/releases';
         $trackIds = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['track_ids'] ?? [])), static fn(int $v): bool => $v > 0)));
-        if ($trackIds === []) { flash('error', 'Select at least one track.'); redirect($back); }
-        if (!\App\Services\Merger::inLibrary($db, $uid, 'release', $from)) { flash('error', 'You can only move tracks of your own listening history.'); redirect($back); }
+        if ($trackIds === []) { flash('error', t('Select at least one track.')); redirect($back); }
+        if (!\App\Services\Merger::inLibrary($db, $uid, 'release', $from)) { flash('error', t('You can only move tracks of your own listening history.')); redirect($back); }
 
         $created = false;
         if (($_POST['dest'] ?? 'existing') === 'new') {
             $q = $db->prepare('SELECT title, artist_id FROM releases WHERE id=?'); $q->execute([$from]); $src = $q->fetch();
-            if (!$src) { flash('error', 'Release not found.'); redirect('/releases'); }
+            if (!$src) { flash('error', t('Release not found.')); redirect('/releases'); }
             $newTitle = trim(preg_replace('/\s+/u', ' ', (string)($_POST['new_title'] ?? '')) ?? '');
             if ($newTitle === '') $newTitle = (string)$src['title'];
-            if (mb_strlen($newTitle, 'UTF-8') > 255) { flash('error', 'The title is too long (255 characters at most).'); redirect($back); }
+            if (mb_strlen($newTitle, 'UTF-8') > 255) { flash('error', t('The title is too long (255 characters at most).')); redirect($back); }
             $rawMbid = trim((string)($_POST['new_mbid'] ?? ''));
             $newMbid = $rawMbid === '' ? '' : mbid_from_input($rawMbid, 'release');
-            if ($rawMbid !== '' && $newMbid === '') { flash('error', 'Enter a release MBID or a MusicBrainz release link, or leave it empty.'); redirect($back); }
+            if ($rawMbid !== '' && $newMbid === '') { flash('error', t('Enter a release MBID or a MusicBrainz release link, or leave it empty.')); redirect($back); }
             /* The new release belongs to the moved tracks' artist when they all share one; only a mix of artists keeps the
                artist of the release they come from (a compilation's stored artist is just one of its many). */
             $in = implode(',', array_fill(0, count($trackIds), '?'));
@@ -1722,26 +1739,29 @@ if ($user || $profileOwner !== null) {
         } else {
             $to = (int)($_POST['dest_release_id'] ?? 0);
             if ($to < 1 || \App\Services\Merger::find($db, 'release', $to) === null || !\App\Services\Merger::inLibrary($db, $uid, 'release', $to)) {
-                flash('error', 'Pick one of your releases to move the tracks to.');
+                flash('error', t('Pick one of your releases to move the tracks to.'));
                 redirect($back);
             }
         }
-        if ($to === $from) { flash('error', 'Pick a different release than the one you are on.'); redirect($back); }
+        if ($to === $from) { flash('error', t('Pick a different release than the one you are on.')); redirect($back); }
 
         try {
             $n = \App\Services\Merger::moveTracksToRelease($db, $uid, $trackIds, $from, $to);
         } catch (Throwable $e) {
             if ($created) $db->prepare('DELETE FROM releases WHERE id=?')->execute([$to]);
-            flash('error', 'Nothing was moved: ' . $e->getMessage());
+            flash('error', t('Nothing was moved: {error}', ['error' => $e->getMessage()]));
             redirect($back);
         }
         if ($n === 0) {
             if ($created) $db->prepare('DELETE FROM releases WHERE id=?')->execute([$to]);
-            flash('error', 'None of the selected tracks could be moved.');
+            flash('error', t('None of the selected tracks could be moved.'));
             redirect($back);
         }
         $dq = $db->prepare('SELECT title, mbid FROM releases WHERE id=?'); $dq->execute([$to]); $dest = $dq->fetch();
-        flash('success', 'Moved ' . $n . ($n === 1 ? ' track' : ' tracks') . ' to "' . (string)($dest['title'] ?? '') . '"' . ($created ? ' (a new release with its own page' . (empty($dest['mbid']) ? ', no MBID yet' : '') . ')' : '') . '. Each keeps its own artist; later scrobbles of these tracks go there too.');
+        $movedVars = ['items' => tn($n, '{n} track', '{n} tracks'), 'title' => (string)($dest['title'] ?? '')];
+        flash('success', !$created ? t('Moved {items} to "{title}". Each keeps its own artist; later scrobbles of these tracks go there too.', $movedVars)
+            : (empty($dest['mbid']) ? t('Moved {items} to "{title}" (a new release with its own page, no MBID yet). Each keeps its own artist; later scrobbles of these tracks go there too.', $movedVars)
+            : t('Moved {items} to "{title}" (a new release with its own page). Each keeps its own artist; later scrobbles of these tracks go there too.', $movedVars)));
         redirect(\App\Services\Merger::url($db, 'release', $to, $uid) ?? $back);
     }
     /* Mark a release as Various Artists (a compilation) for THIS user, or take the mark off again. */
@@ -1750,12 +1770,12 @@ if ($user || $profileOwner !== null) {
         $rid = (int)$m[1];
         $back = \App\Services\Merger::url($db, 'release', $rid, $uid) ?? '/releases';
         if (!\App\Services\Merger::inLibrary($db, $uid, 'release', $rid)) {
-            flash('error', 'You can only change releases from your own listening history.');
+            flash('error', t('You can only change releases from your own listening history.'));
             redirect($back);
         }
         $on = !empty($_POST['various']);
         \App\Services\Library::setVarious($db, $uid, $rid, $on);
-        flash('success', $on ? 'Marked as Various Artists. Its tracks keep their own artists.' : 'No longer marked as Various Artists.');
+        flash('success', $on ? t('Marked as Various Artists. Its tracks keep their own artists.') : t('No longer marked as Various Artists.'));
         redirect(\App\Services\Merger::url($db, 'release', $rid, $uid) ?? $back);
     }
     /* Merge: the page you are on is kept unless "reverse" is ticked. Several releases can be merged into this one at once, all or
@@ -1768,32 +1788,32 @@ if ($user || $profileOwner !== null) {
         $pageItem = \App\Services\Labels::find($db, $cur);
         $back = $pageItem ? label_href($cur, (string)$pageItem['name']) : '/labels';
         $otherItem = $other > 0 && $other !== $cur ? \App\Services\Labels::find($db, $other) : null;
-        if (!$pageItem || !$otherItem) { flash('error', 'Pick a different label to merge with.'); redirect($back); }
+        if (!$pageItem || !$otherItem) { flash('error', t('Pick a different label to merge with.')); redirect($back); }
         $problems = [];
         if (!\App\Services\Labels::inLibrary($db, $uid, $cur)) $problems[] = 'this label is not in your listening history';
         if (!\App\Services\Labels::inLibrary($db, $uid, $other)) $problems[] = '"' . $otherItem['name'] . '" is not in your listening history';
-        if ($problems !== []) { flash('error', 'Nothing was merged: ' . implode('; ', $problems) . '.'); redirect($back); }
+        if ($problems !== []) { flash('error', t('Nothing was merged: {problems}.', ['problems' => implode('; ', $problems)])); redirect($back); }
         $reverse = !empty($_POST['reverse']);
         $keep = $reverse ? $otherItem : $pageItem;
         $gone = $reverse ? $pageItem : $otherItem;
         try {
             \App\Services\Labels::merge($db, $uid, (int)$keep['id'], (int)$gone['id']);
         } catch (Throwable $e) {
-            flash('error', 'Merge failed, nothing was changed: ' . $e->getMessage());
+            flash('error', t('Merge failed, nothing was changed: {error}', ['error' => $e->getMessage()]));
             redirect($back);
         }
-        flash('success', 'Merged "' . $gone['name'] . '" into "' . $keep['name'] . '".');
+        flash('success', t('Merged "{gone}" into "{keep}".', ['gone' => $gone['name'], 'keep' => $keep['name']]));
         redirect(label_href((int)$keep['id'], (string)$keep['name']) ?? $back);
     }
     /* "Editions…" on a label page: move its releases to editions on another label (same release group, same number of tracks). The
        window asks for the releases to check, then checks them one by one (MusicBrainz, paced like the jobs), then sends the chosen ones. */
     if ($method === 'GET' && preg_match('#^/label/(\d+)/editions$#', $path, $m)) {
         if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
-        if (!can_edit()) json_response(['ok' => false, 'error' => 'Sign in to change editions.'], 403);
+        if (!can_edit()) json_response(['ok' => false, 'error' => t('Sign in to change editions.')], 403);
         $lid = (int)$m[1];
         $target = \App\Services\Labels::find($db, (int)($_GET['target'] ?? 0));
-        if (\App\Services\Labels::find($db, $lid) === null || $target === null) json_response(['ok' => false, 'error' => 'That label no longer exists.'], 404);
-        if (empty($target['mbid'])) json_response(['ok' => false, 'error' => '“' . $target['name'] . '” has no MusicBrainz ID, so its editions cannot be looked for.']);
+        if (\App\Services\Labels::find($db, $lid) === null || $target === null) json_response(['ok' => false, 'error' => t('That label no longer exists.')], 404);
+        if (empty($target['mbid'])) json_response(['ok' => false, 'error' => t('“{name}” has no MusicBrainz ID, so its editions cannot be looked for.', ['name' => $target['name']])]);
         // Already on it as MusicBrainz says (a label merged into it does not count: moving those releases to it for real is the point).
         $on = $db->prepare('SELECT 1 FROM release_labels WHERE release_mbid = ? AND label_id = ? LIMIT 1');
         $out = []; $already = 0; $noMbid = 0;
@@ -1813,13 +1833,13 @@ if ($user || $profileOwner !== null) {
         try {
             $rid = (int)($_POST['release_id'] ?? 0);
             $target = \App\Services\Labels::find($db, (int)($_POST['target'] ?? 0));
-            if ($target === null || empty($target['mbid'])) batch_respond(['ok' => false, 'error' => 'That label no longer exists, or has no MusicBrainz ID.'], 400);
+            if ($target === null || empty($target['mbid'])) batch_respond(['ok' => false, 'error' => t('That label no longer exists, or has no MusicBrainz ID.')], 400);
             $q = $db->prepare('SELECT mbid FROM releases WHERE id = ?');
             $q->execute([$rid]);
             $mbid = strtolower(trim((string)$q->fetchColumn()));
             $q->closeCursor();
             if (!preg_match('/^[a-f0-9-]{36}$/', $mbid) || !\App\Services\Merger::inLibrary($db, $uid, 'release', $rid)) {
-                batch_respond(['ok' => true, 'status' => 'none', 'current' => null, 'edition' => null, 'note' => 'This release has no MusicBrainz ID, or is not in your library.']);
+                batch_respond(['ok' => true, 'status' => 'none', 'current' => null, 'edition' => null, 'note' => t('This release has no MusicBrainz ID, or is not in your library.')]);
             }
             try {
                 $res = label_edition_find($db, $mbid, (string)$target['mbid']);
@@ -1848,11 +1868,11 @@ if ($user || $profileOwner !== null) {
             release_mbid_replace($db, $rid, $newMbid);
             $switched[$newMbid] = true;
         }
-        if ($switched === []) { flash('error', 'No release was switched.'); redirect($back); }
+        if ($switched === []) { flash('error', t('No release was switched.')); redirect($back); }
         metadata_fetch_many_after_response($db, array_keys($switched));
         $n = count($switched);
-        flash('success', 'Switched ' . $n . ' ' . ($n === 1 ? 'release' : 'releases') . ' to ' . ($n === 1 ? 'its edition' : 'their editions') . ($target ? ' on “' . $target['name'] . '”' : '')
-            . '. Their covers and details are being fetched from MusicBrainz.');
+        flash('success', $target ? tn($n, 'Switched {n} release to its edition on “{label}”. Their covers and details are being fetched from MusicBrainz.', 'Switched {n} releases to their editions on “{label}”. Their covers and details are being fetched from MusicBrainz.', ['label' => $target['name']])
+            : tn($n, 'Switched {n} release to its edition. Their covers and details are being fetched from MusicBrainz.', 'Switched {n} releases to their editions. Their covers and details are being fetched from MusicBrainz.'));
         redirect($target ? (string)label_href((int)$target['id'], (string)$target['name']) : $back);
     }
     if ($method === 'POST' && preg_match('#^/(artist|release|track)/(\d+)/merge$#', $path, $m)) {
@@ -1869,9 +1889,9 @@ if ($user || $profileOwner !== null) {
         }
         $back = \App\Services\Merger::url($db, $kind, $cur, $uid) ?? '/' . $kind . 's';
         $pageItem = \App\Services\Merger::find($db, $kind, $cur);
-        if (!$pageItem || $others === []) { flash('error', 'Pick a different item to merge with.'); redirect($back); }
+        if (!$pageItem || $others === []) { flash('error', t('Pick a different item to merge with.')); redirect($back); }
         if (count($others) > 1 && ($kind !== 'release' || $reverse)) {
-            flash('error', 'Several items can only be merged into this release, not the other way round.');
+            flash('error', t('Several items can only be merged into this release, not the other way round.'));
             redirect($back);
         }
         $problems = [];
@@ -1883,18 +1903,18 @@ if ($user || $profileOwner !== null) {
             elseif (!\App\Services\Merger::inLibrary($db, $uid, $kind, $o)) $problems[] = '"' . $it['label'] . '" is not in your listening history';
             else $items[] = $it;
         }
-        if ($problems !== []) { flash('error', 'Nothing was merged: ' . implode('; ', $problems) . '.'); redirect($back); }
+        if ($problems !== []) { flash('error', t('Nothing was merged: {problems}.', ['problems' => implode('; ', $problems)])); redirect($back); }
 
         if (count($items) > 1) {
             try {
                 $n = \App\Services\Merger::mergeMany($db, $uid, $cur, $others, !empty($_POST['various']));
             } catch (Throwable $e) {
-                flash('error', 'Merge failed, nothing was changed: ' . $e->getMessage());
+                flash('error', t('Merge failed, nothing was changed: {error}', ['error' => $e->getMessage()]));
                 redirect($back);
             }
             $names = array_map(static fn(array $it): string => (string)$it['label'], $items);
-            $note = \App\Services\Library::isVarious($db, $uid, $cur) ? ' The release is marked as Various Artists; its tracks keep their own artists.' : '';
-            flash('success', 'Merged ' . $n . ' releases into "' . $pageItem['label'] . '": ' . implode(', ', array_slice($names, 0, 6)) . (count($names) > 6 ? ' and ' . (count($names) - 6) . ' more' : '') . '.' . $note);
+            $note = \App\Services\Library::isVarious($db, $uid, $cur) ? ' ' . t('The release is marked as Various Artists; its tracks keep their own artists.') : '';
+            flash('success', t('Merged {n} releases into "{keep}": {names}.', ['n' => num($n), 'keep' => $pageItem['label'], 'names' => implode(', ', array_slice($names, 0, 6)) . (count($names) > 6 ? t(' and {n} more', ['n' => num(count($names) - 6)]) : '')]) . $note);
             redirect(\App\Services\Merger::url($db, 'release', $cur, $uid) ?? $back);
         }
 
@@ -1907,11 +1927,11 @@ if ($user || $profileOwner !== null) {
         try {
             \App\Services\Merger::merge($db, $uid, $kind, $primary, $secondary, $kind === 'release' && !empty($_POST['various']));
         } catch (Throwable $e) {
-            flash('error', 'Merge failed, nothing was changed: ' . $e->getMessage());
+            flash('error', t('Merge failed, nothing was changed: {error}', ['error' => $e->getMessage()]));
             redirect($back);
         }
         $nowVarious = $kind === 'release' && \App\Services\Library::isVarious($db, $uid, $primary);
-        flash('success', 'Merged "' . $goneItem['label'] . '" into "' . $keepItem['label'] . '".' . ($nowVarious ? ' The release is marked as Various Artists; its tracks keep their own artists.' : ''));
+        flash('success', t('Merged "{gone}" into "{keep}".', ['gone' => $goneItem['label'], 'keep' => $keepItem['label']]) . ($nowVarious ? ' ' . t('The release is marked as Various Artists; its tracks keep their own artists.') : ''));
         redirect(\App\Services\Merger::url($db, $kind, $primary, $uid) ?? $back);
     }
     /* ---- Custom release artwork (shared by all accounts) ---- */
@@ -1933,12 +1953,12 @@ if ($user || $profileOwner !== null) {
         $labelId = (int)$m[1];
         $action = $m[2] ?? '';
         $label = \App\Services\Labels::find($db, $labelId);
-        if ($label === null) json_response(['ok' => false, 'error' => 'Label not found.'], 404);
+        if ($label === null) json_response(['ok' => false, 'error' => t('Label not found.')], 404);
         if ($method === 'GET' && $action === '/suggestions') {
             if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
             $groups = []; $notes = [];
             if (empty($label['mbid'])) {
-                $notes[] = 'This label has no MusicBrainz id, so there is no logo to suggest. You can still upload an image or paste a link.';
+                $notes[] = t('This label has no MusicBrainz id, so there is no logo to suggest. You can still upload an image or paste a link.');
             } else {
                 try {
                     batch_service('musicbrainz');
@@ -1949,20 +1969,20 @@ if ($user || $profileOwner !== null) {
                         $groups[] = ['title' => 'Wikidata', 'items' => [['label' => $src['wikidata'], 'thumb' => $thumb, 'full' => $thumb, 'source' => 'wikidata']]];
                     }
                     if ($src['musicbrainz'] !== null) {
-                        $groups[] = ['title' => 'MusicBrainz logo link', 'items' => [['label' => (string)parse_url($src['musicbrainz'], PHP_URL_HOST), 'thumb' => $src['musicbrainz'], 'full' => $src['musicbrainz'], 'source' => 'musicbrainz']]];
+                        $groups[] = ['title' => t('MusicBrainz logo link'), 'items' => [['label' => (string)parse_url($src['musicbrainz'], PHP_URL_HOST), 'thumb' => $src['musicbrainz'], 'full' => $src['musicbrainz'], 'source' => 'musicbrainz']]];
                     }
-                    if ($groups === []) $notes[] = 'Neither Wikidata nor MusicBrainz has a logo for this label.';
+                    if ($groups === []) $notes[] = t('Neither Wikidata nor MusicBrainz has a logo for this label.');
                 } catch (UpstreamThrottled $e) {
-                    $notes[] = 'MusicBrainz or Wikimedia is busy right now (' . $e->getMessage() . '). Close and open this window again in a minute.';
+                    $notes[] = t('MusicBrainz or Wikimedia is busy right now ({error}). Close and open this window again in a minute.', ['error' => $e->getMessage()]);
                 } catch (Throwable $e) {
-                    $notes[] = 'The logo could not be looked up: ' . $e->getMessage();
+                    $notes[] = t('The logo could not be looked up: {error}', ['error' => $e->getMessage()]);
                 }
             }
             json_response(['ok' => true, 'groups' => $groups, 'notes' => $notes]);
         }
         if ($method === 'POST') {
             if ($action === '' && empty($_POST) && empty($_FILES) && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
-                json_response(['ok' => false, 'error' => 'The upload is larger than the server allows (post_max_size is ' . ini_get('post_max_size') . ').'], 413);
+                json_response(['ok' => false, 'error' => t('The upload is larger than the server allows (post_max_size is {size}).', ['size' => ini_get('post_max_size')])], 413);
             }
             verify_csrf();
             if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
@@ -1984,7 +2004,7 @@ if ($user || $profileOwner !== null) {
                     $file = $_FILES['image'] ?? null;
                     $code = is_array($file) ? (int)($file['error'] ?? UPLOAD_ERR_NO_FILE) : UPLOAD_ERR_NO_FILE;
                     if ($code !== UPLOAD_ERR_OK) json_response(['ok' => false, 'error' => artwork_upload_error($code)], 400);
-                    if ((int)$file['size'] > \App\Services\Artwork::MAX_DOWNLOAD_BYTES) json_response(['ok' => false, 'error' => 'The image is larger than 15 MB.'], 413);
+                    if ((int)$file['size'] > \App\Services\Artwork::MAX_DOWNLOAD_BYTES) json_response(['ok' => false, 'error' => t('The image is larger than 15 MB.')], 413);
                     $stored = \App\Services\LabelLogos::store($db, $labelId, (string)file_get_contents((string)$file['tmp_name']), 'upload', null);
                     if (!empty($_POST['invert'])) $stored['hash'] = \App\Services\LabelLogos::invert($db, $labelId)['hash'];   // "Invert colours" was on
                 }
@@ -2000,7 +2020,7 @@ if ($user || $profileOwner !== null) {
     /* Upload from the browser (already resized there; the server checks and re-encodes it anyway). */
     if ($method === 'POST' && preg_match('#^/release/(\d+)/artwork$#', $path, $m)) {
         if (empty($_POST) && empty($_FILES) && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
-            json_response(['ok' => false, 'error' => 'The upload is larger than the server allows (post_max_size is ' . ini_get('post_max_size') . ').'], 413);
+            json_response(['ok' => false, 'error' => t('The upload is larger than the server allows (post_max_size is {size}).', ['size' => ini_get('post_max_size')])], 413);
         }
 
         verify_csrf();
@@ -2010,7 +2030,7 @@ if ($user || $profileOwner !== null) {
 
         $releaseId = (int)$m[1];
         if (!artwork_release_exists($db, $releaseId)) {
-            json_response(['ok' => false, 'error' => 'Release not found.'], 404);
+            json_response(['ok' => false, 'error' => t('Release not found.')], 404);
         }
 
         $file = $_FILES['image'] ?? null;
@@ -2019,7 +2039,7 @@ if ($user || $profileOwner !== null) {
             json_response(['ok' => false, 'error' => artwork_upload_error($code)], 400);
         }
         if ((int)$file['size'] > \App\Services\Artwork::MAX_DOWNLOAD_BYTES) {
-            json_response(['ok' => false, 'error' => 'The image is larger than 15 MB.'], 413);
+            json_response(['ok' => false, 'error' => t('The image is larger than 15 MB.')], 413);
         }
 
         try {
@@ -2044,7 +2064,7 @@ if ($user || $profileOwner !== null) {
 
         $releaseId = (int)$m[1];
         if (!artwork_release_exists($db, $releaseId)) {
-            json_response(['ok' => false, 'error' => 'Release not found.'], 404);
+            json_response(['ok' => false, 'error' => t('Release not found.')], 404);
         }
 
         $url = trim((string)($_POST['url'] ?? ''));
@@ -2088,7 +2108,7 @@ if ($user || $profileOwner !== null) {
 
         if ($method === 'GET' && $act === '/suggestions') {
             if (session_status() === PHP_SESSION_ACTIVE) { session_write_close(); }
-            if ($artistName === '') { json_response(['ok' => false, 'error' => 'Artist not found.'], 404); }
+            if ($artistName === '') { json_response(['ok' => false, 'error' => t('Artist not found.')], 404); }
             try {
                 json_response(['ok' => true] + \App\Services\ArtistImages::suggest($artistName));
             } catch (Throwable $e) {
@@ -2098,13 +2118,13 @@ if ($user || $profileOwner !== null) {
 
         if ($method === 'POST') {
             if (empty($_POST) && empty($_FILES) && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
-                json_response(['ok' => false, 'error' => 'The upload is larger than the server allows (post_max_size is ' . ini_get('post_max_size') . ').'], 413);
+                json_response(['ok' => false, 'error' => t('The upload is larger than the server allows (post_max_size is {size}).', ['size' => ini_get('post_max_size')])], 413);
             }
             verify_csrf();
             if (session_status() === PHP_SESSION_ACTIVE) { session_write_close(); }
             @set_time_limit(60);
-            if ($artistName === '') { json_response(['ok' => false, 'error' => 'Artist not found.'], 404); }
-            if (!$user) { json_response(['ok' => false, 'error' => 'Sign in first.'], 403); }
+            if ($artistName === '') { json_response(['ok' => false, 'error' => t('Artist not found.')], 404); }
+            if (!$user) { json_response(['ok' => false, 'error' => t('Sign in first.')], 403); }
             $me = (int)$user['id'];
 
             try {
@@ -2112,7 +2132,7 @@ if ($user || $profileOwner !== null) {
                     $file = $_FILES['image'] ?? null;
                     $code = is_array($file) ? (int)($file['error'] ?? UPLOAD_ERR_NO_FILE) : UPLOAD_ERR_NO_FILE;
                     if ($code !== UPLOAD_ERR_OK) { json_response(['ok' => false, 'error' => artwork_upload_error($code)], 400); }
-                    if ((int)$file['size'] > \App\Services\Artwork::MAX_DOWNLOAD_BYTES) { json_response(['ok' => false, 'error' => 'The image is larger than 15 MB.'], 413); }
+                    if ((int)$file['size'] > \App\Services\Artwork::MAX_DOWNLOAD_BYTES) { json_response(['ok' => false, 'error' => t('The image is larger than 15 MB.')], 413); }
                     $saved = \App\Services\ArtistImages::addPicture($db, (int)$m[1], $me, (string)file_get_contents((string)$file['tmp_name']), 'upload');
                     json_response(['ok' => true] + $saved);
                 }
@@ -2228,7 +2248,7 @@ if ($user || $profileOwner !== null) {
     if ($method === 'POST' && $path === '/settings/artist-images') {
         verify_csrf();
         \App\Services\ArtistImages::saveSettings($db, isset($_POST['artist_images_enabled']), (int)($_POST['artist_images_pause'] ?? 5), (int)($_POST['artist_images_daily_limit'] ?? 500));
-        flash('success', isset($_POST['artist_images_enabled']) ? 'Artist images are on. Use "Run" below to look the pictures up; new scrobbles get theirs automatically.' : 'Artist images settings saved (the feature is off).');
+        flash('success', isset($_POST['artist_images_enabled']) ? t('Artist images are on. Use “Run” below to look the pictures up; new scrobbles get theirs automatically.') : t('Artist images settings saved (the feature is off).'));
         redirect('/settings#metadata-artists-pictures');
     }
     if ($method === 'POST' && $path === '/settings/artist-images-batch') {
@@ -2356,14 +2376,15 @@ if ($user || $profileOwner !== null) {
         $lastImports = \App\Services\HistoryImport::lastImports($db, $uid);
         $importSource = (string)(flash('import_source') ?? '');   // the source of the last Check or Import, chosen again after the reload
         $exports = \App\Services\HistoryExport::all($uid);   // the exports ready for download (kept 24 hours), by kind
-        $q = $db->prepare('SELECT public, theme FROM users WHERE id = ?'); $q->execute([$uid]); $acc = $q->fetch() ?: [];
+        $q = $db->prepare('SELECT public, theme, language FROM users WHERE id = ?'); $q->execute([$uid]); $acc = $q->fetch() ?: [];
         $profilePublic = (bool)($acc['public'] ?? true);
+        $languageSaved = (string)($acc['language'] ?? '');
         $themeSaved = \App\Services\Theme::decode((string)($acc['theme'] ?? ''));
         $themeFields = \App\Services\Theme::fields($themeSaved);
         $themeScheme = \App\Services\Theme::scheme($themeSaved);
         $themePresets = \App\Services\Theme::presets();
         $themePreset = \App\Services\Theme::presetName($themeSaved);
-        page('Settings', 'settings', compact('profilePublic', 'themeFields', 'themeScheme', 'themePresets', 'themePreset', 'importFiles','lastImports','importSource','exports','imageSettings','imageStats','token','relaySettings','relayConfigured','jobStats','logoStats','commonsStats','jobErrorTotal','recentErrors','recentArtistErrors','artistErrorTotal','hasScrobbles','artistStats','artistRetryStats','fromReleaseStats','reviewArtists','releaseStats','releaseRetryStats','reviewReleases','autoStatus'));
+        page('Settings', 'settings', compact('profilePublic', 'languageSaved', 'themeFields', 'themeScheme', 'themePresets', 'themePreset', 'importFiles','lastImports','importSource','exports','imageSettings','imageStats','token','relaySettings','relayConfigured','jobStats','logoStats','commonsStats','jobErrorTotal','recentErrors','recentArtistErrors','artistErrorTotal','hasScrobbles','artistStats','artistRetryStats','fromReleaseStats','reviewArtists','releaseStats','releaseRetryStats','reviewReleases','autoStatus'));
         exit;
     }
     if ($method === 'POST' && $path === '/settings/relay') {
@@ -2376,7 +2397,7 @@ if ($user || $profileOwner !== null) {
         try {
             if ($relayToken !== '') {
                 if (strlen($relayToken) < 12 || strlen($relayToken) > 512) {
-                    flash('error', 'The ListenBrainz token format looks invalid.');
+                    flash('error', t('The ListenBrainz token format looks invalid.'));
                     redirect('/settings');
                 }
                 $cipher = SecretBox::encrypt($relayToken);
@@ -2384,14 +2405,14 @@ if ($user || $profileOwner !== null) {
                 $cipher = $existing ?: null;
             }
             if ($enabled && !$cipher) {
-                flash('error', 'Add a ListenBrainz token before enabling the relay.');
+                flash('error', t('Add a ListenBrainz token before enabling the relay.'));
                 redirect('/settings');
             }
             $db->prepare('INSERT INTO relay_settings (user_id,enabled,token_ciphertext,updated_at) VALUES (?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET enabled=excluded.enabled, token_ciphertext=excluded.token_ciphertext, updated_at=excluded.updated_at')
                ->execute([$uid,$enabled,$cipher,time()]);
-            flash('success', $enabled ? 'ListenBrainz relay enabled.' : 'Relay settings saved.');
+            flash('success', $enabled ? t('ListenBrainz relay enabled.') : t('Relay settings saved.'));
         } catch (Throwable $e) {
-            flash('error', 'Could not save relay settings: ' . $e->getMessage());
+            flash('error', t('Could not save relay settings: {error}', ['error' => $e->getMessage()]));
         }
         redirect('/settings');
     }
@@ -2401,14 +2422,14 @@ if ($user || $profileOwner !== null) {
         $q = $db->prepare('UPDATE users SET token_hash=? WHERE id=?');
         $q->execute([password_hash($token, PASSWORD_DEFAULT), $uid]);
         $_SESSION['new_api_token'] = $token;
-        flash('success', 'Your API token has been regenerated. Update your music clients.');
+        flash('success', t('Your API token has been regenerated. Update your music clients.'));
         redirect('/settings');
     }
     /* Account tab: username and email, then password. Both ask for the current password; same rules as registration. */
     /* Review queue (Settings › Metadata): open the first item waiting for a pick, most played first. */
     if ($method === 'GET' && preg_match('#^/review/(releases|artists)$#', $path, $m)) {
         $next = \App\Services\ReviewQueue::next($db, $uid, $m[1]);
-        if ($next === null) { flash('success', 'Nothing to review in ' . $m[1] . '.'); redirect('/settings#metadata-' . $m[1] . '-review'); }
+        if ($next === null) { flash('success', $m[1] === 'releases' ? t('Nothing to review in releases.') : t('Nothing to review in artists.')); redirect('/settings#metadata-' . $m[1] . '-review'); }
         redirect($next);
     }
     /* Skip: the item goes to the end of the queue, and the next one opens. */
@@ -2416,7 +2437,7 @@ if ($user || $profileOwner !== null) {
         verify_csrf();
         \App\Services\ReviewQueue::skip($db, $uid, $m[1], (int)$m[2]);
         $next = \App\Services\ReviewQueue::next($db, $uid, $m[1], (int)$m[2]);
-        if ($next === null) { flash('success', 'Nothing else to review in ' . $m[1] . '.'); redirect('/settings#metadata-' . $m[1] . '-review'); }
+        if ($next === null) { flash('success', $m[1] === 'releases' ? t('Nothing else to review in releases.') : t('Nothing else to review in artists.')); redirect('/settings#metadata-' . $m[1] . '-review'); }
         redirect($next);
     }
     /* Merges (Settings › Merges): the list, loaded when the tab opens (it can be long). */
@@ -2432,26 +2453,27 @@ if ($user || $profileOwner !== null) {
     /* Undo a merge: first what it would change (a dry run, rolled back), then the undo itself. */
     if (preg_match('#^/merges/(\d+)/undo$#', $path, $m)) {
         $ruleId = (int)$m[1];
-        if (\App\Services\MergeUndo::find($db, $uid, $ruleId) === null) { flash('error', 'That merge no longer exists (already undone?).'); redirect('/settings#merges'); }
+        if (\App\Services\MergeUndo::find($db, $uid, $ruleId) === null) { flash('error', t('That merge no longer exists (already undone?).')); redirect('/settings#merges'); }
         if ($method === 'POST') {
             verify_csrf();
             try {
                 $res = \App\Services\MergeUndo::run($db, $uid, $ruleId, true);
             } catch (Throwable $e) {
-                flash('error', 'Undo failed, nothing was changed: ' . $e->getMessage());
+                flash('error', t('Undo failed, nothing was changed: {error}', ['error' => $e->getMessage()]));
                 redirect('/merges/' . $ruleId . '/undo');
             }
             $mg = $res['merge'];
             $gone = $mg['source_label'];
-            flash('success', 'Merge undone: “' . $gone . '” is separate from “' . $mg['target_label'] . '” again'
-                . ($res['listens'] > 0 ? ', with its ' . number_format($res['listens']) . ' ' . ($res['listens'] === 1 ? 'listen' : 'listens') : '') . '.');
+            flash('success', $res['listens'] > 0
+                ? tn((int)$res['listens'], 'Merge undone: “{name}” is separate from “{target}” again, with its {n} listen.', 'Merge undone: “{name}” is separate from “{target}” again, with its {n} listens.', ['name' => $gone, 'target' => $mg['target_label']])
+                : t('Merge undone: “{name}” is separate from “{target}” again.', ['name' => $gone, 'target' => $mg['target_label']]));
             redirect(\App\Services\Merger::url($db, $mg['kind'], $mg['source'], $uid) ?? '/settings#merges');
         }
         if ($method === 'GET') {
             try {
                 $preview = \App\Services\MergeUndo::run($db, $uid, $ruleId, false);
             } catch (Throwable $e) {
-                flash('error', 'Could not prepare the undo: ' . $e->getMessage());
+                flash('error', t('Could not prepare the undo: {error}', ['error' => $e->getMessage()]));
                 redirect('/settings#merges');
             }
             $back = (string)($_SERVER['HTTP_REFERER'] ?? '');
@@ -2465,15 +2487,25 @@ if ($user || $profileOwner !== null) {
         verify_csrf();
         $vars = !empty($_POST['reset']) ? [] : \App\Services\Theme::clean((array)($_POST['vars'] ?? []));
         $db->prepare('UPDATE users SET theme = ? WHERE id = ?')->execute([$vars ? json_encode($vars) : '', $uid]);
-        flash('success', !empty($_POST['reset']) ? 'Theme reset to the defaults.' : ($vars ? 'Theme saved (' . count(array_diff_key($vars, ['preset' => 1])) . ' ' . (count(array_diff_key($vars, ['preset' => 1])) === 1 ? 'value' : 'values') . ' changed from the defaults).' : 'Theme saved: everything is at its default.'));
+        flash('success', !empty($_POST['reset']) ? t('Theme reset to the defaults.') : ($vars ? tn(count(array_diff_key($vars, ['preset' => 1])), 'Theme saved ({n} value changed from the defaults).', 'Theme saved ({n} values changed from the defaults).') : t('Theme saved: everything is at its default.')));
         redirect('/settings#theme');
+    }
+    /* Language of the pages, for this account ('' = the browser's). */
+    if ($method === 'POST' && $path === '/settings/language') {
+        verify_csrf();
+        $lang = (string)($_POST['language'] ?? '');
+        if ($lang !== '' && !\App\I18n::isLanguage($lang)) $lang = '';
+        $db->prepare('UPDATE users SET language = ? WHERE id = ?')->execute([$lang, $uid]);
+        \App\I18n::set($lang !== '' ? $lang : \App\I18n::fromBrowser((string)($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '')));
+        flash('success', t('Language saved.'));
+        redirect('/settings#account');
     }
     /* Profile visibility: public (anyone with the link) or private (only the owner). */
     if ($method === 'POST' && $path === '/settings/visibility') {
         verify_csrf();
         $public = !empty($_POST['public']) ? 1 : 0;
         $db->prepare('UPDATE users SET public = ? WHERE id = ?')->execute([$public, $uid]);
-        flash('success', $public ? 'Your profile is public: anyone with the link can see it.' : 'Your profile is private: only you can see it.');
+        flash('success', $public ? t('Your profile is public: anyone with the link can see it.') : t('Your profile is private: only you can see it.'));
         redirect('/settings#account');
     }
     if ($method === 'POST' && ($path === '/settings/profile' || $path === '/settings/password')) {
@@ -2483,26 +2515,26 @@ if ($user || $profileOwner !== null) {
         $q->execute([$uid]);
         $hash = (string)$q->fetchColumn();
         if (!password_check((string)($_POST['current_password'] ?? ''), $hash)) {
-            flash('error', 'Your current password is not correct. Nothing was changed.');
+            flash('error', t('Your current password is not correct. Nothing was changed.'));
             redirect($back);
         }
         if ($path === '/settings/profile') {
             $username = trim((string)($_POST['username'] ?? ''));
             $email = strtolower(trim((string)($_POST['email'] ?? '')));
             if (!valid_username($username)) {
-                flash('error', USERNAME_RULE);
+                flash('error', t(USERNAME_RULE));
                 redirect($back);
             }
             if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                flash('error', 'Enter a valid email address.');
+                flash('error', t('Enter a valid email address.'));
                 redirect($back);
             }
             if ($username === $user['username'] && $email === $user['email']) {
-                flash('success', 'Nothing to change.');
+                flash('success', t('Nothing to change.'));
                 redirect($back);
             }
             if (username_taken($db, $username, $uid)) {
-                flash('error', 'That username is already taken by another account (usernames are the same whatever their case).');
+                flash('error', t('That username is already taken by another account (usernames are the same whatever their case).'));
                 redirect($back);
             }
             try {
@@ -2511,26 +2543,26 @@ if ($user || $profileOwner !== null) {
                     $db->prepare('INSERT OR REPLACE INTO username_history (old_username, user_id, changed_at) VALUES (?, ?, ?)')->execute([$user['username'], $uid, time()]);
                 }
             } catch (PDOException $e) {
-                flash('error', 'That username or email is already used by another account.');
+                flash('error', t('That username or email is already used by another account.'));
                 redirect($back);
             }
             $_SESSION['user']['username'] = $username;
             $_SESSION['user']['email'] = $email;
-            flash('success', 'Account details saved.');
+            flash('success', t('Account details saved.'));
             redirect($back);
         }
         $password = (string)($_POST['new_password'] ?? '');
         if (($problem = password_problem($password)) !== null) {
-            flash('error', 'New password: ' . lcfirst($problem) . ' Nothing was changed.');
+            flash('error', t('New password: {problem} Nothing was changed.', ['problem' => lcfirst(t($problem))]));
             redirect($back);
         }
         if (!hash_equals($password, (string)($_POST['new_password_confirm'] ?? ''))) {
-            flash('error', 'The two new passwords are not the same. Nothing was changed.');
+            flash('error', t('The two new passwords are not the same. Nothing was changed.'));
             redirect($back);
         }
         $db->prepare('UPDATE users SET password_hash = ? WHERE id = ?')->execute([password_make($password), $uid]);
         session_regenerate_id(true);
-        flash('success', 'Password changed.');
+        flash('success', t('Password changed.'));
         redirect($back);
     }
     if ($method === 'POST' && $path === '/settings/backfill') {
@@ -2566,7 +2598,7 @@ if ($user || $profileOwner !== null) {
         $dryRun = isset($_POST['check']);
         $source = (string)($_POST['source'] ?? '');
         if (!isset(\App\Services\HistoryImport::SOURCES[$source])) {
-            flash('error', 'Choose where the history comes from: ListenBrainz, Last.fm, Spotify, Maloja, Koito, Rockbox or Earlog.');
+            flash('error', t('Choose where the history comes from: ListenBrainz, Last.fm, Spotify, Maloja, Koito, Rockbox or Earlog.'));
             redirect('/settings#data');
         }
         $label = \App\Services\HistoryImport::SOURCES[$source];
@@ -2574,47 +2606,47 @@ if ($user || $profileOwner !== null) {
         // Only the files of the chosen source: an import never mixes the two.
         $files = array_column(array_filter(is_dir(\App\Services\HistoryImport::folder()) ? \App\Services\HistoryImport::files(\App\Services\HistoryImport::folder()) : [], static fn(array $f): bool => $f['format'] === $label), 'path');
         if ($files === []) {
-            flash('error', 'No ' . $label . ' file in the "import" folder.');
+            flash('error', t('No {source} file in the “import” folder.', ['source' => $label]));
             redirect('/settings#data');
         }
         if ($source === 'earlog') {
             // A whole account, from another Earlog (AccountImport): one file at a time, all or nothing.
             if (count($files) > 1) {
-                flash('error', 'There are ' . count($files) . ' Earlog files in the "import" folder: keep only the one to import.');
+                flash('error', t('There are {n} Earlog files in the “import” folder: keep only the one to import.', ['n' => count($files)]));
                 redirect('/settings#data');
             }
             try {
                 $c = \App\Services\AccountImport::run($db, $uid, $files[0], $dryRun);
             } catch (Throwable $e) {
-                flash('error', 'Import stopped: ' . $e->getMessage() . '. Nothing was written.');
+                flash('error', t('Import stopped: {error}. Nothing was written.', ['error' => $e->getMessage()]));
                 redirect('/settings#data');
             }
-            $n = static fn(int $v, string $one, string $many): string => number_format($v) . ' ' . ($v === 1 ? $one : $many);
             if ($dryRun) {
-                flash('success', 'Check (Earlog, ' . basename($files[0]) . '): ' . $n($c['listens'], 'new listen', 'new listens') . ' to import with “Import”.' . "\n" . \App\Services\AccountImport::summary($c) . ' Nothing was written.');
+                flash('success', tn((int)$c['listens'], 'Check (Earlog, {file}): {n} new listen to import with “Import”.', 'Check (Earlog, {file}): {n} new listens to import with “Import”.', ['file' => basename($files[0])]) . "\n" . \App\Services\AccountImport::summary($c) . ' ' . t('Nothing was written.'));
             } else {
                 auto_metadata_schedule($db);
-                flash('success', 'Imported ' . $n($c['listens'], 'listen', 'listens') . ' from Earlog (' . basename($files[0]) . ').' . "\n" . \App\Services\AccountImport::summary($c));
+                flash('success', tn((int)$c['listens'], 'Imported {n} listen from Earlog ({file}).', 'Imported {n} listens from Earlog ({file}).', ['file' => basename($files[0])]) . "\n" . \App\Services\AccountImport::summary($c));
             }
             redirect('/settings#data');
         }
         try {
             $c = \App\Services\HistoryImport::run($db, $uid, $files, ['dry_run' => $dryRun, 'source' => $source]);
         } catch (Throwable $e) {
-            flash('error', 'Import stopped: ' . $e->getMessage() . ($dryRun ? '' : '. The listens read before the problem are saved; importing again skips them.'));
+            flash('error', $dryRun ? t('Import stopped: {error}', ['error' => $e->getMessage()]) : t('Import stopped: {error}. The listens read before the problem are saved; importing again skips them.', ['error' => $e->getMessage()]));
             redirect('/settings#data');
         }
-        $n = static fn(int $v, string $one, string $many): string => number_format($v) . ' ' . ($v === 1 ? $one : $many);
-        $ofFiles = $c['files'] === 1 ? ' of this file' : ' of these files';
         // On a second line: what was not imported.
-        $rest = $n($c['duplicates'], 'listen', 'listens') . $ofFiles . ($c['duplicates'] === 1 ? ' is' : ' are') . ' already in your history'
-            . ($c['deleted'] > 0 ? ', ' . $n($c['deleted'], 'listen you deleted is', 'listens you deleted are') . ' skipped' : '')
-            . ($c['ignored'] > 0 ? ', ' . $n($c['ignored'], 'entry is', 'entries are') . ' skipped (not listens: never played, now playing, or no date, artist or title)' : '') . '.';
+        $rest = ($c['files'] === 1
+                ? tn((int)$c['duplicates'], '{n} listen of this file is already in your history', '{n} listens of this file are already in your history')
+                : tn((int)$c['duplicates'], '{n} listen of these files is already in your history', '{n} listens of these files are already in your history'))
+            . ($c['deleted'] > 0 ? ', ' . tn((int)$c['deleted'], '{n} listen you deleted is skipped', '{n} listens you deleted are skipped') : '')
+            . ($c['ignored'] > 0 ? ', ' . tn((int)$c['ignored'], '{n} entry is skipped (not listens: never played, now playing, or no date, artist or title)', '{n} entries are skipped (not listens: never played, now playing, or no date, artist or title)') : '') . '.';
+        $fileCount = tn((int)$c['files'], '{n} file', '{n} files');
         if ($dryRun) {
-            flash('success', 'Check (' . $label . ', ' . $n($c['files'], 'file', 'files') . '): ' . $n($c['imported'], 'new listen', 'new listens') . ' to import with “Import”.' . "\n" . $rest . ' Nothing was written.');
+            flash('success', tn((int)$c['imported'], 'Check ({source}, {files}): {n} new listen to import with “Import”.', 'Check ({source}, {files}): {n} new listens to import with “Import”.', ['source' => $label, 'files' => $fileCount]) . "\n" . $rest . ' ' . t('Nothing was written.'));
         } else {
             if ($c['imported'] > 0) auto_metadata_schedule($db);
-            flash('success', 'Imported ' . $n($c['imported'], 'listen', 'listens') . ' from ' . $label . ' (' . $n($c['files'], 'file', 'files') . ').' . "\n" . $rest);
+            flash('success', tn((int)$c['imported'], 'Imported {n} listen from {source} ({files}).', 'Imported {n} listens from {source} ({files}).', ['source' => $label, 'files' => $fileCount]) . "\n" . $rest);
         }
         redirect('/settings#data');
     }
@@ -2628,17 +2660,18 @@ if ($user || $profileOwner !== null) {
                 ? \App\Services\AccountExport::run($db, $uid, !empty($_POST['pictures']))
                 : \App\Services\HistoryExport::run($db, $uid);
         } catch (Throwable $e) {
-            flash('error', 'Export stopped: ' . $e->getMessage());
+            flash('error', t('Export stopped: {error}', ['error' => $e->getMessage()]));
             redirect('/settings#data');
         }
-        flash('success', ($kind === 'earlog' ? 'Exported your account with ' : 'Exported ') . number_format($x['listens']) . ' ' . ($x['listens'] === 1 ? 'listen' : 'listens')
-            . ' ' . \App\Services\HistoryExport::KINDS[$kind] . '. Download it below: the file is kept for 24 hours.');
+        flash('success', $kind === 'earlog'
+            ? tn((int)$x['listens'], 'Exported your account with {n} listen for another Earlog. Download it below: the file is kept for 24 hours.', 'Exported your account with {n} listens for another Earlog. Download it below: the file is kept for 24 hours.')
+            : tn((int)$x['listens'], 'Exported {n} listen for another platform. Download it below: the file is kept for 24 hours.', 'Exported {n} listens for another platform. Download it below: the file is kept for 24 hours.'));
         redirect('/settings#data');
     }
     if ($method === 'GET' && $path === '/settings/export/download') {
         $x = \App\Services\HistoryExport::latest($uid, (string)($_GET['kind'] ?? '') === 'earlog' ? 'earlog' : 'listenbrainz');
         if ($x === null) {
-            flash('error', 'No export to download: export your history again.');
+            flash('error', t('No export to download: export your history again.'));
             redirect('/settings#data');
         }
         if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
@@ -2662,7 +2695,7 @@ if ($user || $profileOwner !== null) {
         verify_csrf();
         // The danger zone asks to type DELETE: checked here too, so nothing is deleted without it (even without JavaScript).
         if (trim((string)($_POST['confirm'] ?? '')) !== 'DELETE') {
-            flash('error', 'Nothing was deleted: type DELETE in the box to confirm.');
+            flash('error', t('Nothing was deleted: type DELETE in the box to confirm.'));
             redirect('/settings#data');
         }
 
@@ -2682,7 +2715,7 @@ if ($user || $profileOwner !== null) {
         $db->prepare('DELETE FROM user_release_defaults WHERE user_id = ?')->execute([$uid]);
         $db->prepare('DELETE FROM listens WHERE user_id = ?')->execute([$uid]);
 
-        flash('success', 'All your scrobbles were deleted.');
+        flash('success', t('All your scrobbles were deleted.'));
         redirect('/settings');
     }
     /* Batched label logos worker: the labels whose logo was never looked for on Wikidata, one bounded chunk per request; the JS

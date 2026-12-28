@@ -11,21 +11,21 @@ $editionsSelf = (int)($mergeInfo['total'] ?? 0) > 0;
   <form method="post" action="/label/<?= (int)$lid ?>/editions" class="merge-form">
     <input type="hidden" name="_csrf" value="<?= e(csrf_token()) ?>">
     <input type="hidden" name="target" value="" data-ed-target>
-    <h2 class="merge-title">Switch to editions on another label</h2>
+    <h2 class="merge-title"><?= e(t('Switch to editions on another label')) ?></h2>
     <div data-ed-step="pick">
-      <p class="muted small-text">Pick the label. Each release of &ldquo;<?= e($name) ?>&rdquo; is then looked up on MusicBrainz for an edition of the same album on that label, with as many tracks: official editions first, then the earliest.</p>
-      <input class="merge-search" type="search" placeholder="Search labels…" autocomplete="off" aria-label="Search labels" data-ed-search>
+      <p class="muted small-text"><?= e(t('Pick the label. Each release of “{name}” is then looked up on MusicBrainz for an edition of the same album on that label, with as many tracks: official editions first, then the earliest.', ['name' => $name])) ?></p>
+      <input class="merge-search" type="search" placeholder="<?= e(t('Search labels…')) ?>" autocomplete="off" aria-label="<?= e(t('Search labels')) ?>" data-ed-search>
       <ul class="merge-results" aria-live="polite" data-ed-labels></ul>
     </div>
     <div data-ed-step="check" hidden>
-      <p class="editions-head"><span>To <strong data-ed-name></strong></span> <button class="button subtle small" type="button" data-ed-change>Change label</button></p>
+      <p class="editions-head"><?php [$edTo, $edToEnd] = array_pad(explode('{label}', t('To {label}'), 2), 2, ''); ?><span><?= e($edTo) ?><strong data-ed-name></strong><?= e($edToEnd) ?></span> <button class="button subtle small" type="button" data-ed-change><?= e(t('Change label')) ?></button></p>
       <p class="muted small-text" aria-live="polite" data-ed-progress></p>
       <ul class="merge-results editions-list" data-ed-rows></ul>
-      <p class="muted small-text merge-warning">Switching gives each ticked release the MusicBrainz ID of the edition shown, as Edit › MBID does: its cover, date and labels come from that edition, for every account on this server. Your listens do not change.</p>
+      <p class="muted small-text merge-warning"><?= e(t('Switching gives each ticked release the MusicBrainz ID of the edition shown, as Edit › MBID does: its cover, date and labels come from that edition, for every account on this server. Your listens do not change.')) ?></p>
     </div>
     <div class="merge-actions">
-      <button class="button primary" type="submit" disabled data-ed-submit>Switch</button>
-      <button class="button subtle" type="button" data-ed-cancel>Cancel</button>
+      <button class="button primary" type="submit" disabled data-ed-submit><?= e(t('Switch')) ?></button>
+      <button class="button subtle" type="button" data-ed-cancel><?= e(t('Cancel')) ?></button>
     </div>
   </form>
 </dialog>
@@ -56,33 +56,33 @@ $editionsSelf = (int)($mergeInfo['total'] ?? 0) > 0;
   function sync() {
     var n = rows.querySelectorAll('input[type=checkbox]:checked').length;
     submit.disabled = checking || n === 0;
-    submit.textContent = n > 0 ? 'Switch ' + n + ' ' + (n === 1 ? 'release' : 'releases') : 'Switch';
+    submit.textContent = n > 0 ? earlogTn(n, 'Switch {n} release', 'Switch {n} releases') : earlogT('Switch');
   }
   // "2003 · XE · CD · Epitaph Europe · 86675-2"
   function about(ed) {
-    return [ed.date, ed.country, ed.format, (ed.labels || []).map(function (l) { return l.name; }).join(', '), ed.catno].filter(Boolean).join(' · ') || 'no details';
+    return [ed.date, ed.country, ed.format, (ed.labels || []).map(function (l) { return l.name; }).join(', '), ed.catno].filter(Boolean).join(' · ') || earlogT('no details');
   }
 
   // Step 1: the labels to pick from (this label too, when others were merged into it: their releases can come to it for real).
   async function searchLabels() {
     var mine = ++seq;
-    note(labels, 'Searching…', 'merge-empty');
+    note(labels, earlogT('Searching…'), 'merge-empty');
     try {
       var res = await fetch('/merge/search?kind=label&id=' + encodeURIComponent(lid) + '&q=' + encodeURIComponent(search.value.trim()), { credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
       var data = await res.json();
       if (mine !== seq) return;
       if (!data || data.ok !== true) throw new Error((data && data.error) || 'HTTP ' + res.status);
       var list = data.results || [];
-      if (dlg.getAttribute('data-self') === '1' && search.value.trim() === '') list.unshift({ id: Number(lid), label: dlg.getAttribute('data-label'), sub: 'this label, with the labels merged into it', plays: null, art: null });
+      if (dlg.getAttribute('data-self') === '1' && search.value.trim() === '') list.unshift({ id: Number(lid), label: dlg.getAttribute('data-label'), sub: earlogT('this label, with the labels merged into it'), plays: null, art: null });
       labels.textContent = '';
-      if (!list.length) { note(labels, 'No matching label found.', 'merge-empty'); return; }
+      if (!list.length) { note(labels, earlogT('No matching label found.'), 'merge-empty'); return; }
       list.forEach(function (item) {
         var li = el('li', 'merge-result');
         li.tabIndex = 0;
         li.setAttribute('role', 'option');
         var text = el('div', 'merge-result-text');
         text.appendChild(el('strong', '', item.label));
-        text.appendChild(el('span', '', (item.sub || '') + (item.plays != null ? ' · ' + Number(item.plays).toLocaleString() + (Number(item.plays) === 1 ? ' play' : ' plays') : '')));
+        text.appendChild(el('span', '', (item.sub || '') + (item.plays != null ? ' · ' + earlogTn(Number(item.plays), '{n} play', '{n} plays') : '')));
         li.appendChild(art(item.art));
         li.appendChild(text);
         li.addEventListener('click', function () { pick(item); });
@@ -90,7 +90,7 @@ $editionsSelf = (int)($mergeInfo['total'] ?? 0) > 0;
         labels.appendChild(li);
       });
     } catch (err) {
-      if (mine === seq) note(labels, 'Search failed: ' + (err && err.message ? err.message : err), 'merge-error');
+      if (mine === seq) note(labels, earlogT('Search failed: {error}', { error: err && err.message ? err.message : err }), 'merge-error');
     }
   }
 
@@ -101,7 +101,7 @@ $editionsSelf = (int)($mergeInfo['total'] ?? 0) > 0;
     targetInput.value = String(item.id);
     dlg.querySelector('[data-ed-name]').textContent = item.label;
     step('check');
-    note(rows, 'Listing the releases…', 'merge-empty');
+    note(rows, earlogT('Listing the releases…'), 'merge-empty');
     progress.textContent = '';
     checking = true; sync();
     var data;
@@ -115,22 +115,22 @@ $editionsSelf = (int)($mergeInfo['total'] ?? 0) > 0;
     }
     if (mine !== seq) return;
     var skipped = [];
-    if (data.already) skipped.push(data.already + ' already on ' + item.label);
-    if (data.no_mbid) skipped.push(data.no_mbid + ' without a MusicBrainz ID');
-    var extra = skipped.length ? ' (' + skipped.join(', ') + ', left as they are)' : '';
+    if (data.already) skipped.push(earlogT('{n} already on {label}', { n: data.already, label: item.label }));
+    if (data.no_mbid) skipped.push(earlogT('{n} without a MusicBrainz ID', { n: data.no_mbid }));
+    var extra = skipped.length ? earlogT(' ({list}, left as they are)', { list: skipped.join(', ') }) : '';
     rows.textContent = '';
-    if (!data.releases.length) { note(rows, 'No release to check' + extra + '.', 'merge-empty'); checking = false; sync(); return; }
+    if (!data.releases.length) { note(rows, earlogT('No release to check{extra}.', { extra: extra }), 'merge-empty'); checking = false; sync(); return; }
     var items = data.releases.map(function (r) {
       var li = el('li', 'merge-result edition-row');
       var text = el('div', 'merge-result-text');
       var title = el('strong'); var a = el('a', '', r.title); a.href = r.href; a.target = '_blank'; title.appendChild(a);
       text.appendChild(title);
       text.appendChild(el('span', '', r.artist));
-      var status = el('span', 'edition-status', 'Waiting…');
+      var status = el('span', 'edition-status', earlogT('Waiting…'));
       text.appendChild(status);
       var cb = el('input', 'merge-check');   // ticked once an edition is found; stays disabled without one
       cb.type = 'checkbox'; cb.disabled = true;
-      cb.setAttribute('aria-label', 'Switch ' + r.title);
+      cb.setAttribute('aria-label', earlogT('Switch {title}', { title: r.title }));
       cb.addEventListener('change', sync);
       li.appendChild(cb);
       li.appendChild(art(r.art));
@@ -141,9 +141,9 @@ $editionsSelf = (int)($mergeInfo['total'] ?? 0) > 0;
     var found = 0;
     for (var i = 0; i < items.length; i++) {
       if (mine !== seq) return;
-      progress.textContent = 'Checking ' + (i + 1) + ' of ' + items.length + ' on MusicBrainz…' + extra;
+      progress.textContent = earlogT('Checking {i} of {n} on MusicBrainz…{extra}', { i: i + 1, n: items.length, extra: extra });
       var it = items[i];
-      it.status.textContent = 'Looking on MusicBrainz…';
+      it.status.textContent = earlogT('Looking on MusicBrainz…');
       var out = null;
       for (var attempt = 0; attempt < 6 && mine === seq; attempt++) {
         try {
@@ -154,7 +154,7 @@ $editionsSelf = (int)($mergeInfo['total'] ?? 0) > 0;
         } catch (err) { out = { ok: false, error: err && err.message ? err.message : String(err) }; }
         if (out && out.ok) break;
         if (!(out && out.backoff)) break;
-        it.status.textContent = 'No answer from MusicBrainz, trying again in a few seconds…';
+        it.status.textContent = earlogT('No answer from MusicBrainz, trying again in a few seconds…');
         await new Promise(function (r) { setTimeout(r, 8000); });
       }
       if (mine !== seq) return;
@@ -164,19 +164,19 @@ $editionsSelf = (int)($mergeInfo['total'] ?? 0) > 0;
         it.cb.name = 'switch[' + it.r.id + ']'; it.cb.value = out.edition.mbid; it.cb.disabled = false; it.cb.checked = true;
         it.li.classList.add('edition-found');
         it.li.addEventListener('click', function (e) { if (e.target.closest('a, input')) return; var c = this.querySelector('input'); c.checked = !c.checked; sync(); });
-        it.status.appendChild(document.createTextNode((out.current ? about(out.current) : 'current edition') + ' → '));
+        it.status.appendChild(document.createTextNode((out.current ? about(out.current) : earlogT('current edition')) + ' → '));
         var link = el('a', '', about(out.edition));
         link.href = 'https://musicbrainz.org/release/' + out.edition.mbid; link.target = '_blank'; link.rel = 'noopener noreferrer';
         it.status.appendChild(link);
         if (out.note) it.li.querySelector('.merge-result-text').appendChild(el('span', 'edition-note', out.note));
       } else {
         it.li.classList.add('edition-none');
-        it.status.textContent = out && out.ok ? (out.note || 'No edition found.') : 'Check failed: ' + ((out && out.error) || 'unknown error');
+        it.status.textContent = out && out.ok ? (out.note || earlogT('No edition found.')) : earlogT('Check failed: {error}', { error: (out && out.error) || earlogT('unknown error') });
       }
       sync();
     }
     checking = false;
-    progress.textContent = found + ' of ' + items.length + ' ' + (items.length === 1 ? 'release has' : 'releases have') + ' an edition on ' + item.label + extra + '. Untick the ones to keep as they are.';
+    progress.textContent = earlogTn(items.length, '{found} of {n} release has an edition on {label}{extra}. Untick the ones to keep as they are.', '{found} of {n} releases have an edition on {label}{extra}. Untick the ones to keep as they are.', { found: found, label: item.label, extra: extra });
     sync();
   }
 
@@ -198,7 +198,7 @@ $editionsSelf = (int)($mergeInfo['total'] ?? 0) > 0;
   form.addEventListener('submit', function (e) {
     var n = rows.querySelectorAll('input[type=checkbox]:checked').length;
     if (!n || !target) { e.preventDefault(); return; }
-    if (!window.confirm('Switch ' + n + ' ' + (n === 1 ? 'release' : 'releases') + ' to ' + (n === 1 ? 'its edition' : 'their editions') + ' on "' + target.label + '"?\n\nEach gets the MusicBrainz ID of the edition shown, as with Edit › MBID, for every account on this server.')) e.preventDefault();
+    if (!window.confirm(earlogTn(n, 'Switch {n} release to its edition on \u0022{label}\u0022?\n\nEach gets the MusicBrainz ID of the edition shown, as with Edit › MBID, for every account on this server.', 'Switch {n} releases to their editions on \u0022{label}\u0022?\n\nEach gets the MusicBrainz ID of the edition shown, as with Edit › MBID, for every account on this server.', { label: target.label }))) e.preventDefault();
   });
 })();
 </script>

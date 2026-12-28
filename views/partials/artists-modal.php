@@ -4,6 +4,7 @@
  * It saves the whole list at once. Each entry is an existing artist of your library, or a NEW artist given by name and optional MBID
  * (created when you save, like a credited artist). Fields sent: a_id[], a_name[], a_mbid[] (one of each per entry, same order).
  *
+ * The texts ($amTitle, $amIntro, $amHint, $amResetLabel, $amResetConfirm) come already translated (t()).
  * Expects: $amId (dialog id; open it with a button data-am-open="<id>" or from script: dialog.raOpen({artists, trackIds, note})),
  *   $amAction, $amTitle, $amIntro, $amInitial [[id|null, name, sub?, mbid?], ...].
  * Optional: $amHidden [name => value], $amMulti (several tracks: Set / Add choice, track ids from script), $amEdited (show the reset button),
@@ -15,7 +16,7 @@ $amHidden = $amHidden ?? [];
 $amMulti = !empty($amMulti);
 $amEdited = !empty($amEdited);
 $amHint = $amHint ?? '';
-$amResetLabel = $amResetLabel ?? 'Reset to original';
+$amResetLabel = $amResetLabel ?? t('Reset to original');
 $amResetName = $amResetName ?? 'reset';
 $amResetConfirm = $amResetConfirm ?? '';
 $amMin = max(1, (int)($amMin ?? 1));
@@ -35,46 +36,46 @@ $amNoMb = !empty($amNoMb);
     <p class="muted small-text am-note" hidden></p>
     <?php if ($amMulti): ?>
     <div class="am-modes">
-      <label><input type="radio" name="mode" value="set" checked> <span>Set exactly these artists on every selected track</span></label>
-      <label><input type="radio" name="mode" value="add"> <span>Add these artists to each selected track (keep their current artists)</span></label>
+      <label><input type="radio" name="mode" value="set" checked> <span><?= e(t('Set exactly these artists on every selected track')) ?></span></label>
+      <label><input type="radio" name="mode" value="add"> <span><?= e(t('Add these artists to each selected track (keep their current artists)')) ?></span></label>
     </div>
     <?php endif; ?>
     <?php if ($amSplit): ?>
     <div class="cr-split">
-      <span class="muted small-text">Fill the list by splitting &ldquo;<?= e($amSplitName) ?>&rdquo; on a word or sign:</span>
-      <div class="cr-split-row"><input type="text" class="mbid-input am-sep" placeholder="for example E, and, +" aria-label="Separator"><button type="button" class="button subtle small" data-am-split>Split</button></div>
+      <span class="muted small-text"><?= e(t('Fill the list by splitting “{name}” on a word or sign:', ['name' => $amSplitName])) ?></span>
+      <div class="cr-split-row"><input type="text" class="mbid-input am-sep" placeholder="<?= e(t('for example E, and, +')) ?>" aria-label="<?= e(t('Separator')) ?>"><button type="button" class="button subtle small" data-am-split><?= e(t('Split')) ?></button></div>
     </div>
     <?php endif; ?>
     <ul class="ra-list" aria-live="polite"></ul>
     <p class="muted small-text ra-empty" hidden></p>
     <?php if ($amCombine): ?>
     <div class="am-combine" hidden>
-      <label class="am-combine-toggle"><input type="checkbox" name="combine" value="1"> <span>Save these artists as one credited artist</span></label>
+      <label class="am-combine-toggle"><input type="checkbox" name="combine" value="1"> <span><?= e(t('Save these artists as one credited artist')) ?></span></label>
       <div class="am-combine-name" hidden>
-        <input type="text" name="combine_name" class="mbid-input" maxlength="255" placeholder="Name of the credited artist" aria-label="Name of the credited artist">
-        <p class="muted small-text">Creates an artist with this name whose credited artists are the ones listed (an artist of that name is reused). The listed artists, their pages and their other releases are not touched; the release also shows under &ldquo;Credited releases&rdquo; on each of their pages.</p>
+        <input type="text" name="combine_name" class="mbid-input" maxlength="255" placeholder="<?= e(t('Name of the credited artist')) ?>" aria-label="<?= e(t('Name of the credited artist')) ?>">
+        <p class="muted small-text"><?= e(t('Creates an artist with this name whose credited artists are the ones listed (an artist of that name is reused). The listed artists, their pages and their other releases are not touched; the release also shows under “Credited releases” on each of their pages.')) ?></p>
       </div>
     </div>
     <?php endif; ?>
-    <input class="merge-search" type="search" placeholder="Add an artist from your library…" autocomplete="off" aria-label="Search artists">
+    <input class="merge-search" type="search" placeholder="<?= e(t('Add an artist from your library…')) ?>" autocomplete="off" aria-label="<?= e(t('Search artists')) ?>">
     <ul class="merge-results" aria-live="polite"></ul>
     <?php if ($amNew): ?>
     <div class="am-new">
-      <span class="muted small-text">Not in your library? Add an artist by name (and MBID, if you have it):</span>
+      <span class="muted small-text"><?= e(t('Not in your library? Add an artist by name (and MBID, if you have it):')) ?></span>
       <div class="am-new-row">
-        <input type="text" class="mbid-input am-new-name" placeholder="Artist name" maxlength="255" aria-label="New artist name">
-        <input type="text" class="mbid-input am-new-mbid" placeholder="MBID or MusicBrainz link (optional)" autocomplete="off" aria-label="New artist MBID or link">
-        <button type="button" class="button subtle small" data-am-add-new>Add</button>
+        <input type="text" class="mbid-input am-new-name" placeholder="<?= e(t('Artist name')) ?>" maxlength="255" aria-label="<?= e(t('New artist name')) ?>">
+        <input type="text" class="mbid-input am-new-mbid" placeholder="<?= e(t('MBID or MusicBrainz link (optional)')) ?>" autocomplete="off" aria-label="<?= e(t('New artist MBID or link')) ?>">
+        <button type="button" class="button subtle small" data-am-add-new><?= e(t('Add')) ?></button>
       </div>
-      <?php if ($amNoMb): ?><label class="am-nomb small-text"><input type="checkbox" class="am-new-none"> Not on MusicBrainz (no MBID, never looked up)</label><?php endif; ?>
+      <?php if ($amNoMb): ?><label class="am-nomb small-text"><input type="checkbox" class="am-new-none"> <?= e(t('Not on MusicBrainz (no MBID, never looked up)')) ?></label><?php endif; ?>
     </div>
     <?php endif; ?>
     <?php if ($amHint !== ''): ?><p class="muted small-text"><?= e($amHint) ?></p><?php endif; ?>
     <p class="muted small-text am-message" hidden></p>
     <div class="merge-actions">
       <?php if ($amEdited || $amMulti): ?><button class="button subtle" type="submit" name="<?= e($amResetName) ?>" value="1" formnovalidate<?= $amResetConfirm !== '' ? ' onclick="return confirm(' . e((string)json_encode($amResetConfirm)) . ');"' : '' ?>><?= e($amResetLabel) ?></button><?php endif; ?>
-      <button class="button primary" type="submit" data-ra-save>Save</button>
-      <button class="button subtle" type="button" data-ra-cancel>Cancel</button>
+      <button class="button primary" type="submit" data-ra-save><?= e(t('Save')) ?></button>
+      <button class="button subtle" type="button" data-ra-cancel><?= e(t('Cancel')) ?></button>
     </div>
   </form>
 </dialog>
@@ -112,7 +113,7 @@ $amNoMb = !empty($amNoMb);
     var n = list.children.length;
     save.disabled = n < MIN;
     empty.hidden = n >= MIN;
-    empty.textContent = n < MIN ? 'At least ' + MIN + (MIN === 1 ? ' artist is' : ' artists are') + ' needed: add one below, or cancel.' : '';
+    empty.textContent = n < MIN ? earlogTn(MIN, 'At least {n} artist is needed: add one below, or cancel.', 'At least {n} artists are needed: add one below, or cancel.') : '';
     updateCombine();
   }
   function shortMbid(m) { return m ? 'MB ' + m.slice(0, 8) : ''; }
@@ -140,10 +141,10 @@ $amNoMb = !empty($amNoMb);
     var name = document.createElement('strong');
     name.className = 'ra-name'; name.textContent = a.name;
     text.appendChild(name);
-    var sub = [a.sub || '', isNew ? 'new artist' + (a.mbid === 'none' ? ' \u00B7 not on MusicBrainz' : a.mbid ? ' \u00B7 ' + shortMbid(a.mbid) : '') : ''].filter(Boolean).join(' \u00B7 ');
+    var sub = [a.sub || '', isNew ? earlogT('new artist') + (a.mbid === 'none' ? ' \u00B7 ' + earlogT('not on MusicBrainz') : a.mbid ? ' \u00B7 ' + shortMbid(a.mbid) : '') : ''].filter(Boolean).join(' \u00B7 ');
     if (sub) { var s = document.createElement('span'); s.className = 'ra-sub'; s.textContent = sub; text.appendChild(s); }
     var remove = document.createElement('button');
-    remove.type = 'button'; remove.className = 'button subtle small'; remove.setAttribute('data-ra-remove', ''); remove.textContent = 'Remove';
+    remove.type = 'button'; remove.className = 'button subtle small'; remove.setAttribute('data-ra-remove', ''); remove.textContent = earlogT('Remove');
     li.appendChild(text); li.appendChild(remove);
     list.appendChild(li);
     refresh();
@@ -179,7 +180,7 @@ $amNoMb = !empty($amNoMb);
     var taken = existingIds();
     found = found.filter(function (a) { return taken.indexOf(String(a.id)) === -1; });
     results.textContent = '';
-    if (!found.length) { note('No other matching artist in your library.', 'merge-empty'); return; }
+    if (!found.length) { note(earlogT('No other matching artist in your library.'), 'merge-empty'); return; }
     found.forEach(function (a) {
       var li = document.createElement('li');
       li.className = 'merge-result';
@@ -190,7 +191,7 @@ $amNoMb = !empty($amNoMb);
       var name = document.createElement('strong');
       name.textContent = a.name;
       var meta = document.createElement('span');
-      meta.textContent = (a.sub ? a.sub + ' \u00B7 ' : '') + Number(a.plays).toLocaleString() + (Number(a.plays) === 1 ? ' play' : ' plays');
+      meta.textContent = (a.sub ? a.sub + ' \u00B7 ' : '') + earlogTn(Number(a.plays), '{n} play', '{n} plays');
       text.appendChild(name); text.appendChild(meta);
       li.appendChild(text);
       var pick = function () { say(''); addEntry({ id: a.id, name: a.name, sub: a.sub }); search.value = ''; run(); };
@@ -203,17 +204,17 @@ $amNoMb = !empty($amNoMb);
     var mine = ++seq;
     if (ctrl) ctrl.abort();
     ctrl = new AbortController();
-    note('Searching\u2026', 'merge-empty');
+    note(earlogT('Searching\u2026'), 'merge-empty');
     try {
       var res = await fetch(dlg.getAttribute('data-search-url') + '?q=' + encodeURIComponent(search.value.trim()), { credentials: 'same-origin', headers: { 'Accept': 'application/json' }, signal: ctrl.signal });
       var data = null;
       try { data = JSON.parse(await res.text()); } catch (e) { data = null; }
       if (mine !== seq) return;
-      if (!res.ok || !data || data.ok !== true) { note('Search failed: HTTP ' + res.status, 'merge-error'); return; }
+      if (!res.ok || !data || data.ok !== true) { note(earlogT('Search failed: {error}', { error: 'HTTP ' + res.status }), 'merge-error'); return; }
       render(data.results || []);
     } catch (err) {
       if (err && err.name === 'AbortError') return;
-      if (mine === seq) note('Search failed: ' + (err && err.message ? err.message : err), 'merge-error');
+      if (mine === seq) note(earlogT('Search failed: {error}', { error: err && err.message ? err.message : err }), 'merge-error');
     }
   }
 
@@ -222,11 +223,11 @@ $amNoMb = !empty($amNoMb);
   if (addNew) addNew.addEventListener('click', function () {
     var name = newName.value.trim().replace(/\s+/g, ' ');
     var raw = newMbid.value.trim();
-    if (!name) { say('Type the name of the artist.'); return; }
+    if (!name) { say(earlogT('Type the name of the artist.')); return; }
     var mbid = newNone && newNone.checked ? 'none' : '';
     if (raw && !mbid) {
       var m = raw.toLowerCase().match(/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/);
-      if (!m) { say('That is not a MusicBrainz artist MBID or link.'); return; }
+      if (!m) { say(earlogT('That is not a MusicBrainz artist MBID or link.')); return; }
       mbid = m[0];
     }
     say('');
@@ -241,11 +242,11 @@ $amNoMb = !empty($amNoMb);
   if (split) split.addEventListener('click', function () {
     var sep = dlg.querySelector('.am-sep').value.trim();
     var full = dlg.getAttribute('data-split-name') || '';
-    if (!sep) { say('Type the word or sign to split on.'); return; }
+    if (!sep) { say(earlogT('Type the word or sign to split on.')); return; }
     var esc = sep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     var re = /^[A-Za-z0-9\u00C0-\u024F]+$/.test(sep) ? new RegExp('\\s+' + esc + '\\s+', 'i') : new RegExp('\\s*' + esc + '\\s*', 'i');
     var parts = full.split(re).map(function (p) { return p.trim(); }).filter(Boolean);
-    if (parts.length < 2) { say('\u201C' + sep + '\u201D does not split this name into two or more artists.'); return; }
+    if (parts.length < 2) { say(earlogT('\u201C{word}\u201D does not split this name into two or more artists.', { word: sep })); return; }
     say('');
     setList(parts.map(function (p) { return { id: null, name: p, mbid: '' }; }));
   });

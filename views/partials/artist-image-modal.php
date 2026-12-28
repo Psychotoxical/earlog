@@ -13,35 +13,35 @@ $items = $gallery['items'] ?? [];
 <dialog id="artistImageModal" class="artwork-modal" data-artist-id="<?= (int)$aid ?>" data-csrf="<?= e(csrf_token()) ?>">
     <div class="artwork-form">
         <div class="artwork-header">
-            <h2 class="artwork-title">Artist pictures</h2>
-            <button type="button" class="button subtle small" data-artwork-close>Close</button>
+            <h2 class="artwork-title"><?= e(t('Artist pictures')) ?></h2>
+            <button type="button" class="button subtle small" data-artwork-close><?= e(t('Close')) ?></button>
         </div>
         <p class="muted small-text"><?= e($name) ?></p>
 
         <section class="artwork-section">
-            <h3>Pictures</h3>
+            <h3><?= e(t('Pictures')) ?></h3>
             <?php if ($items === []): ?>
-                <p class="muted small-text">There is no picture for this artist yet. Add one below.</p>
+                <p class="muted small-text"><?= e(t('There is no picture for this artist yet. Add one below.')) ?></p>
             <?php else: ?>
-                <p class="muted small-text">Pictures are shared by every account; each account picks the one its profile shows.
-                    <?= !empty($gallery['picked']) ? 'You picked one.' : 'Without a pick, the one picked by most accounts shows (the newest on a tie).' ?></p>
+                <p class="muted small-text"><?= e(t('Pictures are shared by every account; each account picks the one its profile shows.')) ?>
+                    <?= e(!empty($gallery['picked']) ? t('You picked one.') : t('Without a pick, the one picked by most accounts shows (the newest on a tie).')) ?></p>
                 <div class="gallery-grid">
                     <?php foreach ($items as $it): ?>
                     <figure class="gallery-item<?= $it['shown'] ? ' is-shown' : '' ?>">
-                        <button class="zoom-trigger gallery-thumb" type="button" data-zoom="<?= e($it['full']) ?>" aria-label="View this picture larger"><img src="<?= e($it['thumb']) ?>" alt="" loading="lazy"></button>
+                        <button class="zoom-trigger gallery-thumb" type="button" data-zoom="<?= e($it['full']) ?>" aria-label="<?= e(t('View this picture larger')) ?>"><img src="<?= e($it['thumb']) ?>" alt="" loading="lazy"></button>
                         <figcaption>
-                            <?php if ($it['shown']): ?><span class="gallery-badge">Shown</span><?php endif; ?>
-                            <span class="small-text"><?= e($it['label']) ?><?= $it['by'] !== null ? ' · by ' . e($it['by']) : '' ?></span>
+                            <?php if ($it['shown']): ?><span class="gallery-badge"><?= e(t('Shown')) ?></span><?php endif; ?>
+                            <span class="small-text"><?= e($it['label']) ?><?= $it['by'] !== null ? ' · ' . e($it['by'] === 'you' ? t('by you') : t('by {name}', ['name' => $it['by']])) : '' ?></span>
                             <?php if (!empty($it['credit'])): ?><?= picture_credit($it['credit'], 'muted small-text') ?><?php endif; ?>
-                            <span class="muted small-text"><?= !empty($it['size']) ? e($it['size']) . ' px · ' : '' ?><?= (int)$it['picks'] ?> pick<?= (int)$it['picks'] === 1 ? '' : 's' ?></span>
+                            <span class="muted small-text"><?= !empty($it['size']) ? e($it['size']) . ' px · ' : '' ?><?= e(tn((int)$it['picks'], '{n} pick', '{n} picks')) ?></span>
                             <span class="gallery-actions">
                                 <?php if ($it['mine']): ?>
-                                    <button type="button" class="button subtle small" data-gallery-pick="">Unpick</button>
+                                    <button type="button" class="button subtle small" data-gallery-pick=""><?= e(t('Unpick')) ?></button>
                                 <?php else: ?>
-                                    <button type="button" class="button subtle small" data-gallery-pick="<?= e((string)$it['id']) ?>">Use this</button>
+                                    <button type="button" class="button subtle small" data-gallery-pick="<?= e((string)$it['id']) ?>"><?= e(t('Use this')) ?></button>
                                 <?php endif; ?>
                                 <?php if ($it['removable']): ?>
-                                    <button type="button" class="button subtle small" data-gallery-remove="<?= e((string)$it['id']) ?>"<?= $it['id'] === 'deezer' ? ' data-confirm="Remove the Deezer picture? It is not fetched again."' : '' ?>>Remove</button>
+                                    <button type="button" class="button subtle small" data-gallery-remove="<?= e((string)$it['id']) ?>"<?= $it['id'] === 'deezer' ? ' data-confirm="' . e(t('Remove the Deezer picture? It is not fetched again.')) . '"' : '' ?>><?= e(t('Remove')) ?></button>
                                 <?php endif; ?>
                             </span>
                         </figcaption>
@@ -49,39 +49,39 @@ $items = $gallery['items'] ?? [];
                     <?php endforeach; ?>
                 </div>
                 <div class="artwork-current-actions">
-                    <a class="button subtle small" href="/artist/<?= (int)$aid ?>/image/full?download=1">Download the picture shown</a>
+                    <a class="button subtle small" href="/artist/<?= (int)$aid ?>/image/full?download=1"><?= e(t('Download the picture shown')) ?></a>
                 </div>
             <?php endif; ?>
         </section>
 
         <section class="artwork-section">
-            <h3>Upload an image</h3>
-            <div class="artwork-dropzone" tabindex="0" role="button" aria-label="Drop an image here, or press Enter to browse">
-                <p>Drag and drop an image here, paste one with Ctrl+V, or</p>
-                <button type="button" class="button subtle small" data-artwork-browse>Browse your computer…</button>
-                <p class="muted">Large images are resized in your browser to at most 1500 × 1500 px (never cropped).</p>
+            <h3><?= e(t('Upload an image')) ?></h3>
+            <div class="artwork-dropzone" tabindex="0" role="button" aria-label="<?= e(t('Drop an image here, or press Enter to browse')) ?>">
+                <p><?= e(t('Drag and drop an image here, paste one with Ctrl+V, or')) ?></p>
+                <button type="button" class="button subtle small" data-artwork-browse><?= e(t('Browse your computer…')) ?></button>
+                <p class="muted"><?= e(t('Large images are resized in your browser to at most 1500 × 1500 px (never cropped).')) ?></p>
                 <input class="artwork-file-input" type="file" accept="image/*" hidden>
             </div>
         </section>
 
         <section class="artwork-section">
-            <h3>Or use an image from the web</h3>
+            <h3><?= e(t('Or use an image from the web')) ?></h3>
             <div class="artwork-url">
-                <input class="artwork-url-input" type="url" placeholder="https://example.com/artist.jpg" autocomplete="off" aria-label="Image URL">
-                <button type="button" class="button subtle small" data-artwork-use-url>Use this URL</button>
+                <input class="artwork-url-input" type="url" placeholder="https://example.com/artist.jpg" autocomplete="off" aria-label="<?= e(t('Image URL')) ?>">
+                <button type="button" class="button subtle small" data-artwork-use-url><?= e(t('Use this URL')) ?></button>
             </div>
-            <p class="muted small-text">From a URL, the server downloads and resizes the image (it is not resized in your browser).</p>
+            <p class="muted small-text"><?= e(t('From a URL, the server downloads and resizes the image (it is not resized in your browser).')) ?></p>
         </section>
 
         <section class="artwork-section artwork-suggestions">
-            <h3>Suggestions</h3>
-            <div class="artwork-suggestions-body muted small-text">Open this window to search for artwork.</div>
+            <h3><?= e(t('Suggestions')) ?></h3>
+            <div class="artwork-suggestions-body muted small-text"><?= e(t('Open this window to search for pictures.')) ?></div>
         </section>
 
         <section class="artwork-section artwork-preview" hidden>
-            <h3>Preview</h3>
+            <h3><?= e(t('Preview')) ?></h3>
             <div class="artwork-preview-body">
-                <img class="artwork-preview-image" alt="Preview of the selected artwork" referrerpolicy="no-referrer">
+                <img class="artwork-preview-image" alt="<?= e(t('Preview of the selected artwork')) ?>" referrerpolicy="no-referrer">
                 <div class="artwork-preview-info"></div>
             </div>
         </section>
@@ -89,8 +89,8 @@ $items = $gallery['items'] ?? [];
         <div class="notice error artwork-error" role="alert" hidden></div>
 
         <div class="artwork-actions">
-            <button type="button" class="button primary" data-artwork-save disabled>Add picture</button>
-            <button type="button" class="button subtle" data-artwork-close>Cancel</button>
+            <button type="button" class="button primary" data-artwork-save disabled><?= e(t('Add picture')) ?></button>
+            <button type="button" class="button subtle" data-artwork-close><?= e(t('Cancel')) ?></button>
         </div>
     </div>
 </dialog>
@@ -140,16 +140,16 @@ $items = $gallery['items'] ?? [];
     function setBusy(on) {
         busy = on;
         saveButton.disabled = on || selection === null;
-        saveButton.textContent = on ? 'Working…' : 'Save picture';
+        saveButton.textContent = on ? earlogT('Working…') : earlogT('Save picture');
         dialog.querySelectorAll('[data-gallery-pick], [data-gallery-remove]').forEach((b) => { b.disabled = on; });
     }
 
     function formatBytes(bytes) {
         if (bytes >= 1048576) {
-            return (bytes / 1048576).toFixed(1) + ' MB';
+            return earlogT('{n} MB', { n: earlogNum(bytes / 1048576, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) });
         }
 
-        return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+        return earlogT('{n} KB', { n: Math.max(1, Math.round(bytes / 1024)) });
     }
 
     function releasePreviewUrl() {
@@ -172,7 +172,7 @@ $items = $gallery['items'] ?? [];
         });
         if (true) {
             const note = document.createElement('div');
-            note.textContent = 'This replaces the current picture.';
+            note.textContent = earlogT('This replaces the current picture.');
             previewInfo.appendChild(note);
         }
 
@@ -222,7 +222,7 @@ $items = $gallery['items'] ?? [];
         clearSelection();
 
         if (!file || !/^image\//.test(file.type)) {
-            showError('That file is not an image.');
+            showError(earlogT('That file is not an image.'));
             return;
         }
 
@@ -253,7 +253,7 @@ $items = $gallery['items'] ?? [];
 
                 blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
                 if (!blob) {
-                    throw new Error('The browser could not resize this image.');
+                    throw new Error(earlogT('The browser could not resize this image.'));
                 }
                 filename = 'artist.jpg';
                 resized = true;
@@ -268,12 +268,12 @@ $items = $gallery['items'] ?? [];
 
             const lines = [width + ' × ' + height + ' px, ' + formatBytes(blob.size)];
             if (resized) {
-                lines.push('Resized in your browser from ' + originalWidth + ' × ' + originalHeight + ' px (' + formatBytes(file.size) + ').');
+                lines.push(earlogT('Resized in your browser from {width} × {height} px ({size}).', { width: originalWidth, height: originalHeight, size: formatBytes(file.size) }));
             }
-            lines.push('The server stores it as a JPEG (at most ' + MAX_SIDE + ' px) and makes a small thumbnail.');
+            lines.push(earlogT('The server stores it as a JPEG (at most {max} px) and makes a small thumbnail.', { max: MAX_SIDE }));
             showPreview(previewObjectUrl, lines);
         } catch (error) {
-            showError('This browser could not read that image. Try a JPEG, PNG or WebP file. (' + error.message + ')');
+            showError(earlogT('This browser could not read that image. Try a JPEG, PNG or WebP file. ({error})', { error: error.message }));
         }
     }
 
@@ -284,7 +284,7 @@ $items = $gallery['items'] ?? [];
         clearSelection();
 
         if (!/^https?:\/\//i.test(url)) {
-            showError('Enter a full web address starting with http:// or https://');
+            showError(earlogT('Enter a full web address starting with http:// or https://'));
             return;
         }
 
@@ -301,12 +301,12 @@ $items = $gallery['items'] ?? [];
         if (label) {
             lines.push(label);
         }
-        lines.push('From ' + host + '. The server will download it and resize it to at most ' + MAX_SIDE + ' × ' + MAX_SIDE + ' px.');
+        lines.push(earlogT('From {host}. The server will download it and resize it to at most {max} × {max} px.', { host: host, max: MAX_SIDE }));
         showPreview(thumb || url, lines);
 
         previewImage.onerror = () => {
             const note = document.createElement('div');
-            note.textContent = 'No preview available (the site may block previews). The server can still try to download it.';
+            note.textContent = earlogT('No preview available (the site may block previews). The server can still try to download it.');
             previewInfo.appendChild(note);
             previewImage.onerror = null;
         };
@@ -372,13 +372,13 @@ $items = $gallery['items'] ?? [];
 
         if (!suggestionsBody.children.length) {
             suggestionsBody.classList.add('muted', 'small-text');
-            suggestionsBody.textContent = 'No suggestions found. You can still upload an image or paste a URL.';
+            suggestionsBody.textContent = earlogT('No suggestions found. You can still upload an image or paste a URL.');
         }
     }
 
     async function loadSuggestions() {
         suggestionsLoaded = true;
-        suggestionsBody.textContent = 'Searching Deezer…';
+        suggestionsBody.textContent = earlogT('Searching Deezer…');
 
         try {
             const response = await fetch(base + '/suggestions', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
@@ -390,12 +390,12 @@ $items = $gallery['items'] ?? [];
                 data = null;
             }
             if (!response.ok || !data || data.ok !== true) {
-                throw new Error('HTTP ' + response.status + ': ' + ((data && data.error) || text.replace(/\s+/g, ' ').trim().slice(0, 200) || 'empty response'));
+                throw new Error('HTTP ' + response.status + ': ' + ((data && data.error) || text.replace(/\s+/g, ' ').trim().slice(0, 200) || earlogT('empty response')));
             }
             renderSuggestions(data);
         } catch (error) {
             suggestionsLoaded = false;   // allow another attempt the next time the window opens
-            suggestionsBody.textContent = 'Suggestions could not be loaded: ' + error.message;
+            suggestionsBody.textContent = earlogT('Suggestions could not be loaded: {error}', { error: error.message });
         }
     }
 
@@ -444,7 +444,7 @@ $items = $gallery['items'] ?? [];
                 data = null;
             }
             if (!response.ok || !data || data.ok !== true) {
-                const detail = (data && data.error) || text.replace(/\s+/g, ' ').trim().slice(0, 200) || 'empty response';
+                const detail = (data && data.error) || text.replace(/\s+/g, ' ').trim().slice(0, 200) || earlogT('empty response');
                 // Some image hosts (Deezer's, for one) refuse downloads from servers but serve the browser that shows the
                 // preview: the browser then fetches the picked image itself and sends it as an upload.
                 if (selection.kind === 'url' && response.status === 422 && await uploadFromBrowser(selection.url)) {
@@ -456,7 +456,7 @@ $items = $gallery['items'] ?? [];
             sessionStorage.setItem('earlog-open-gallery', artistId);   // back in the window, the new picture in the gallery
             window.location.reload();
         } catch (error) {
-            showError(error.name === 'AbortError' ? 'The request took too long and was cancelled.' : error.message);
+            showError(error.name === 'AbortError' ? earlogT('The request took too long and was cancelled.') : error.message);
             setBusy(false);
         } finally {
             clearTimeout(timeout);
@@ -512,7 +512,7 @@ $items = $gallery['items'] ?? [];
                 data = null;
             }
             if (!response.ok || !data || data.ok !== true) {
-                throw new Error((data && data.error) || ('HTTP ' + response.status + ': ' + (text.replace(/\s+/g, ' ').trim().slice(0, 200) || 'empty response')));
+                throw new Error((data && data.error) || ('HTTP ' + response.status + ': ' + (text.replace(/\s+/g, ' ').trim().slice(0, 200) || earlogT('empty response'))));
             }
             sessionStorage.setItem('earlog-open-gallery', artistId);   // back in the window after the reload
             window.location.reload();
@@ -612,7 +612,7 @@ $items = $gallery['items'] ?? [];
             return;
         }
         const remove = event.target.closest('[data-gallery-remove]');
-        if (remove && window.confirm(remove.getAttribute('data-confirm') || 'Remove this picture from the gallery? Accounts that picked it go back to the most picked one.')) {
+        if (remove && window.confirm(remove.getAttribute('data-confirm') || earlogT('Remove this picture from the gallery? Accounts that picked it go back to the most picked one.'))) {
             galleryAction('remove', remove.getAttribute('data-gallery-remove'));
         }
     });

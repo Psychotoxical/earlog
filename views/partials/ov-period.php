@@ -11,7 +11,7 @@ $isCustom = $ovPeriod['key'] === 'custom';
   <div class="ov-menu" data-ov-menu>
     <button class="button small ov-menu-toggle" type="button" aria-haspopup="true" aria-expanded="false" data-ov-menu-toggle><span data-ov-current><?= e($ovChoices[$ovPeriod['key']] ?? $ovPeriod['label']) ?></span> <span aria-hidden="true">▾</span></button>
     <div class="ov-menu-list">
-      <div class="button-group" role="group" aria-label="Period">
+      <div class="button-group" role="group" aria-label="<?= e(t('Period')) ?>">
         <?php foreach ($ovChoices as $k => $label): ?>
           <button class="button<?= $k === $ovPeriod['key'] ? ' is-current' : '' ?>" type="submit" name="<?= e($ovBlock) ?>" value="<?= e($k) ?>" data-ov-choice="<?= e($k) ?>"><?= e($label) ?></button>
         <?php endforeach; ?>
@@ -19,8 +19,8 @@ $isCustom = $ovPeriod['key'] === 'custom';
     </div>
   </div>
   <span class="ov-custom"<?= $isCustom ? '' : ' hidden' ?> data-ov-custom>
-    <input class="field-input" type="date" name="<?= e($ovBlock) ?>_from" value="<?= e($ovPeriod['fromDate']) ?>" aria-label="From" data-ov-from>
-    <span class="muted">to</span>
-    <input class="field-input" type="date" name="<?= e($ovBlock) ?>_to" value="<?= e($ovPeriod['toDate']) ?>" aria-label="To" data-ov-to>
+    <input class="field-input" type="date" name="<?= e($ovBlock) ?>_from" value="<?= e($ovPeriod['fromDate']) ?>" aria-label="<?= e(t('From')) ?>" data-ov-from>
+    <span class="muted"><?= e(t('to')) ?></span>
+    <input class="field-input" type="date" name="<?= e($ovBlock) ?>_to" value="<?= e($ovPeriod['toDate']) ?>" aria-label="<?= e(t('To')) ?>" data-ov-to>
   </span>
 </form>

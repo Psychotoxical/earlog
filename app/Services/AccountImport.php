@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\I18n;
 use PDO;
 use RuntimeException;
 use Throwable;
@@ -117,29 +118,30 @@ final class AccountImport
     /** What an import (or its Check) did, in words: what came with the listens, then what was skipped. */
     public static function summary(array $c): string
     {
-        $n = static fn(int $v, string $one, string $many): string => number_format($v) . ' ' . ($v === 1 ? $one : $many);
+        // In the page's language (English on the command line).
         $parts = [
-            sprintf('%s, %s and %s new on this server (%s already here)', $n($c['artists'], 'artist', 'artists'), $n($c['releases'], 'release', 'releases'),
-                $n($c['tracks'], 'track', 'tracks'), number_format($c['artists_matched'] + $c['releases_matched'] + $c['tracks_matched'])),
+            I18n::text('{artists}, {releases} and {tracks} new on this server ({n} already here)', [
+                'artists' => I18n::plural((int)$c['artists'], '{n} artist', '{n} artists'), 'releases' => I18n::plural((int)$c['releases'], '{n} release', '{n} releases'),
+                'tracks' => I18n::plural((int)$c['tracks'], '{n} track', '{n} tracks'), 'n' => I18n::number($c['artists_matched'] + $c['releases_matched'] + $c['tracks_matched'])]),
         ];
-        if ($c['merge_rules'] > 0) $parts[] = $n($c['merge_rules'], 'merge rule', 'merge rules') . ($c['merge_log'] > 0 ? ' (' . number_format($c['merge_log']) . ' merges can be undone)' : '');
-        if ($c['user_names'] > 0) $parts[] = $n($c['user_names'], 'name edit', 'name edits');
-        if ($c['artist_lists'] > 0) $parts[] = $n($c['artist_lists'], 'artist list', 'artist lists') . ' set by hand';
-        if ($c['various'] > 0) $parts[] = $n($c['various'], 'Various Artists mark', 'Various Artists marks');
-        if ($c['defaults'] > 0) $parts[] = $n($c['defaults'], 'chosen same-name artist or release', 'chosen same-name artists and releases');
-        if ($c['deleted_listens'] > 0) $parts[] = $n($c['deleted_listens'], 'deleted listen', 'deleted listens') . ' remembered';
-        $pics = array_filter([$c['custom_covers'] > 0 ? $n($c['custom_covers'], 'custom cover', 'custom covers') : '', $c['covers'] > 0 ? $n($c['covers'], 'cover', 'covers') : '',
-            $c['artist_pictures'] > 0 ? $n($c['artist_pictures'], 'artist picture', 'artist pictures') : '']);
+        if ($c['merge_rules'] > 0) $parts[] = I18n::plural((int)$c['merge_rules'], '{n} merge rule', '{n} merge rules') . ($c['merge_log'] > 0 ? ' (' . I18n::plural((int)$c['merge_log'], '{n} merge can be undone', '{n} merges can be undone') . ')' : '');
+        if ($c['user_names'] > 0) $parts[] = I18n::plural((int)$c['user_names'], '{n} name edit', '{n} name edits');
+        if ($c['artist_lists'] > 0) $parts[] = I18n::plural((int)$c['artist_lists'], '{n} artist list set by hand', '{n} artist lists set by hand');
+        if ($c['various'] > 0) $parts[] = I18n::plural((int)$c['various'], '{n} Various Artists mark', '{n} Various Artists marks');
+        if ($c['defaults'] > 0) $parts[] = I18n::plural((int)$c['defaults'], '{n} chosen same-name artist or release', '{n} chosen same-name artists and releases');
+        if ($c['deleted_listens'] > 0) $parts[] = I18n::plural((int)$c['deleted_listens'], '{n} deleted listen remembered', '{n} deleted listens remembered');
+        $pics = array_filter([$c['custom_covers'] > 0 ? I18n::plural((int)$c['custom_covers'], '{n} custom cover', '{n} custom covers') : '', $c['covers'] > 0 ? I18n::plural((int)$c['covers'], '{n} cover', '{n} covers') : '',
+            $c['artist_pictures'] > 0 ? I18n::plural((int)$c['artist_pictures'], '{n} artist picture', '{n} artist pictures') : '']);
         if ($pics !== []) $parts[] = implode(', ', $pics);
-        if (!empty($c['settings'])) $parts[] = 'your profile visibility and theme';
+        if (!empty($c['settings'])) $parts[] = I18n::text('your profile visibility and theme');
         $last = array_pop($parts);
-        $text = 'Also: ' . ($parts === [] ? $last : implode('; ', $parts) . '; and ' . $last) . '.';
+        $text = $parts === [] ? I18n::text('Also: {last}.', ['last' => $last]) : I18n::text('Also: {list}; and {last}.', ['list' => implode('; ', $parts), 'last' => $last]);
         $skipped = array_filter([
-            $c['duplicates'] > 0 ? $n($c['duplicates'], 'listen is', 'listens are') . ' already in your history' : '',
-            $c['deleted'] > 0 ? $n($c['deleted'], 'listen you deleted is', 'listens you deleted are') . ' skipped' : '',
+            $c['duplicates'] > 0 ? I18n::plural((int)$c['duplicates'], '{n} listen is already in your history', '{n} listens are already in your history') : '',
+            $c['deleted'] > 0 ? I18n::plural((int)$c['deleted'], '{n} listen you deleted is skipped', '{n} listens you deleted are skipped') : '',
         ]);
 
-        return $text . ($skipped !== [] ? ' ' . ucfirst(implode(', ', $skipped)) . '.' : '');
+        return $text . ($skipped !== [] ? ' ' . I18n::ucfirst(implode(', ', $skipped)) . '.' : '');
     }
 
     /** Whether a file is an account export, and what it says about itself (null when it is not one). */

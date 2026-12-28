@@ -507,13 +507,13 @@ final class ArtistImages
         $pick = $g['picks'][$artistId] ?? null;
         $items = [];
         if ($deezer !== null) {
-            $items[] = ['id' => 'deezer', 'thumb' => $deezer, 'full' => \zoom_url($deezer), 'label' => 'From Deezer', 'by' => null,
+            $items[] = ['id' => 'deezer', 'thumb' => $deezer, 'full' => \zoom_url($deezer), 'label' => \App\I18n::text('From Deezer'), 'by' => null,
                 'picks' => $g['deezer'][$artistId] ?? 0, 'mine' => $pick === 0, 'shown' => $shown === 'deezer' || $shown === null, 'removable' => true];
         }
         foreach (array_reverse($g['by'][$artistId] ?? []) as $id) {
             $r = $g['rows'][$id];
-            $via = ['upload' => 'Uploaded', 'url' => 'From a link', 'deezer' => 'Deezer suggestion', 'commons' => 'From Wikimedia Commons'][(string)$r['source']] ?? 'Added by hand';
-            $items[] = ['credit' => self::credit($r), 'id' => $id, 'thumb' => self::galleryUrl($r), 'full' => self::galleryUrl($r) . '/full', 'label' => $via . ', ' . date('M j, Y', (int)$r['created_at']),
+            $via = \App\I18n::text(['upload' => 'Uploaded', 'url' => 'From a link', 'deezer' => 'Deezer suggestion', 'commons' => 'From Wikimedia Commons'][(string)$r['source']] ?? 'Added by hand');
+            $items[] = ['credit' => self::credit($r), 'id' => $id, 'thumb' => self::galleryUrl($r), 'full' => self::galleryUrl($r) . '/full', 'label' => $via . ', ' . \ldate('M j, Y', (int)$r['created_at']),
                 'by' => $r['user_id'] === null ? null : ($r['user_id'] === $uid ? 'you' : (string)$r['username']),
                 'picks' => $g['counts'][$id] ?? 0, 'mine' => $pick === $id, 'shown' => is_array($shown) && (int)$shown['id'] === $id,
                 'removable' => $r['user_id'] === null || $r['user_id'] === $uid, 'size' => (int)$r['width'] . ' × ' . (int)$r['height']];
@@ -679,7 +679,7 @@ final class ArtistImages
     {
         $r = self::request($name);
         if ($r['error'] !== '') {
-            return ['groups' => [], 'notes' => ['Deezer: ' . $r['error'] . '.']];
+            return ['groups' => [], 'notes' => [\App\I18n::text('Deezer: {error}.', ['error' => $r['error']])]];
         }
         $items = [];
         foreach ($r['items'] as $it) {
@@ -689,10 +689,10 @@ final class ArtistImages
                 continue;
             }
             $exact = NameMatcher::same($name, (string)($it['name'] ?? ''));
-            $items[] = ['label' => (string)($it['name'] ?? '?') . ($exact ? '' : ' (different name)'), 'thumb' => self::realPicture($small) ? $small : $big, 'full' => $big, 'source' => 'deezer'];
+            $items[] = ['label' => (string)($it['name'] ?? '?') . ($exact ? '' : ' ' . \App\I18n::text('(different name)')), 'thumb' => self::realPicture($small) ? $small : $big, 'full' => $big, 'source' => 'deezer'];
         }
 
-        return $items === [] ? ['groups' => [], 'notes' => ['Deezer has no picture for this name.']] : ['groups' => [['title' => 'Deezer', 'items' => $items]], 'notes' => []];
+        return $items === [] ? ['groups' => [], 'notes' => [\App\I18n::text('Deezer has no picture for this name.')]] : ['groups' => [['title' => 'Deezer', 'items' => $items]], 'notes' => []];
     }
 
     /* ------------------------------------------------------------------ queue and statistics */

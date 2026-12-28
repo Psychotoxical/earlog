@@ -9,14 +9,14 @@
   <form method="post" action="/release/<?= (int)$rid ?>/mbid" class="merge-form">
     <input type="hidden" name="_csrf" value="<?= e(csrf_token()) ?>"><?= review_field() ?>
     <input type="hidden" name="mbid" value="" data-re-mbid>
-    <h2 class="merge-title">Editions of this album</h2>
-    <p class="muted small-text">Every edition of this album on MusicBrainz. Those with as many tracks as this one come first. Picking one does what Edit MBID does: its cover, date and labels then come from that edition, for every account on this server. Your listens do not change.</p>
-    <input class="merge-search" type="search" placeholder="Filter: a label, a country, a format, a year…" autocomplete="off" aria-label="Filter the editions" data-re-filter>
+    <h2 class="merge-title"><?= e(t('Editions of this album')) ?></h2>
+    <p class="muted small-text"><?= e(t('Every edition of this album on MusicBrainz. Those with as many tracks as this one come first. Picking one does what Edit MBID does: its cover, date and labels then come from that edition, for every account on this server. Your listens do not change.')) ?></p>
+    <input class="merge-search" type="search" placeholder="<?= e(t('Filter: a label, a country, a format, a year…')) ?>" autocomplete="off" aria-label="<?= e(t('Filter the editions')) ?>" data-re-filter>
     <p class="muted small-text" aria-live="polite" data-re-progress></p>
-    <ul class="merge-results editions-list" role="listbox" aria-label="Editions" data-re-rows></ul>
+    <ul class="merge-results editions-list" role="listbox" aria-label="<?= e(t('Editions')) ?>" data-re-rows></ul>
     <div class="merge-actions">
-      <button class="button primary" type="submit" disabled data-re-submit>Use this edition</button>
-      <button class="button subtle" type="button" data-re-cancel>Cancel</button>
+      <button class="button primary" type="submit" disabled data-re-submit><?= e(t('Use this edition')) ?></button>
+      <button class="button subtle" type="button" data-re-cancel><?= e(t('Cancel')) ?></button>
     </div>
   </form>
 </dialog>
@@ -57,11 +57,11 @@
     var li = el('li', 'merge-result edition-row' + (current ? ' edition-current' : ' edition-found') + (current || ed.same ? '' : ' edition-other'));
     li.setAttribute('role', 'option');
     var text = el('div', 'merge-result-text');
-    var head = el('strong', '', [ed.date || 'no date', ed.country, ed.format].filter(Boolean).join(' · '));
-    if (current) head.appendChild(el('span', 'edition-badge', 'Current'));
+    var head = el('strong', '', [ed.date || earlogT('no date'), ed.country, ed.format].filter(Boolean).join(' · '));
+    if (current) head.appendChild(el('span', 'edition-badge', earlogT('Current')));
     text.appendChild(head);
-    text.appendChild(el('span', 'edition-status', [(ed.labels || []).map(function (l) { return l.name; }).join(', ') || 'no label', ed.catno].filter(Boolean).join(' · ')));
-    var meta = el('span', '', [ed.tracks ? ed.tracks + ' tracks' : '', ed.status ? ed.status.toLowerCase() : '', bare(ed.title) !== bare(currentTitle) ? ed.title : ''].filter(Boolean).join(' · ') + ' · ');
+    text.appendChild(el('span', 'edition-status', [(ed.labels || []).map(function (l) { return l.name; }).join(', ') || earlogT('no label'), ed.catno].filter(Boolean).join(' · ')));
+    var meta = el('span', '', [ed.tracks ? earlogTn(ed.tracks, '{n} track', '{n} tracks') : '', ed.status ? ed.status.toLowerCase() : '', bare(ed.title) !== bare(currentTitle) ? ed.title : ''].filter(Boolean).join(' · ') + ' · ');
     var mb = el('a', '', 'MusicBrainz'); mb.href = 'https://musicbrainz.org/release/' + ed.mbid; mb.target = '_blank'; mb.rel = 'noopener noreferrer';
     meta.appendChild(mb);
     text.appendChild(meta);
@@ -85,12 +85,12 @@
       if (hit) shown++;
     });
     Array.prototype.forEach.call(rows.querySelectorAll('.editions-sep'), function (s) { s.hidden = words.length > 0; });
-    if (loaded) progress.textContent = words.length ? shown + ' of ' + total + ' other editions match.' : summary;
+    if (loaded) progress.textContent = words.length ? earlogTn(total, '{shown} of {n} other edition match.', '{shown} of {n} other editions match.', { shown: earlogNum(shown) }) : summary;
   }
 
   async function load() {
     var mine = ++seq, data = null;
-    rows.textContent = ''; rows.appendChild(el('li', 'merge-empty', 'Asking MusicBrainz…'));
+    rows.textContent = ''; rows.appendChild(el('li', 'merge-empty', earlogT('Asking MusicBrainz…')));
     for (var attempt = 0; attempt < 6 && mine === seq; attempt++) {
       try {
         var body = new FormData(); body.append('_csrf', csrf);
@@ -98,24 +98,24 @@
         data = await res.json();
       } catch (err) { data = { ok: false, error: err && err.message ? err.message : String(err) }; }
       if (data.ok || !data.backoff) break;
-      rows.textContent = ''; rows.appendChild(el('li', 'merge-empty', 'No answer from MusicBrainz, trying again in a few seconds…'));
+      rows.textContent = ''; rows.appendChild(el('li', 'merge-empty', earlogT('No answer from MusicBrainz, trying again in a few seconds…')));
       await new Promise(function (r) { setTimeout(r, 8000); });
     }
     if (mine !== seq) return;
     rows.textContent = '';
-    if (!data || !data.ok) { rows.appendChild(el('li', 'merge-error', 'Could not list the editions: ' + ((data && data.error) || 'unknown error'))); return; }
+    if (!data || !data.ok) { rows.appendChild(el('li', 'merge-error', earlogT('Could not list the editions: {error}', { error: (data && data.error) || earlogT('unknown error') }))); return; }
     currentTitle = data.current ? data.current.title : '';
     if (data.current) rows.appendChild(row(data.current, true));
     var same = data.editions.filter(function (ed) { return ed.same; }).length;
     var other = data.editions.length - same;
-    if (same) rows.appendChild(el('li', 'editions-sep', same + ' other ' + (same === 1 ? 'edition' : 'editions') + ' with ' + data.tracks + ' tracks'));
+    if (same) rows.appendChild(el('li', 'editions-sep', earlogTn(same, '{n} other edition with {tracks}', '{n} other editions with {tracks}', { tracks: earlogTn(data.tracks, '{n} track', '{n} tracks') })));
     data.editions.forEach(function (ed, i) {
-      if (i === same && other) rows.appendChild(el('li', 'editions-sep', other + ' ' + (other === 1 ? 'edition' : 'editions') + (data.tracks ? ' with another number of tracks' : '')));
+      if (i === same && other) rows.appendChild(el('li', 'editions-sep', data.tracks ? earlogTn(other, '{n} edition with another number of tracks', '{n} editions with another number of tracks') : earlogTn(other, '{n} edition', '{n} editions')));
       rows.appendChild(row(ed, false));
     });
-    if (!data.editions.length) rows.appendChild(el('li', 'merge-empty', 'MusicBrainz knows no other edition of this album.'));
+    if (!data.editions.length) rows.appendChild(el('li', 'merge-empty', earlogT('MusicBrainz knows no other edition of this album.')));
     loaded = true;
-    summary = (data.editions.length + 1) + ' editions on MusicBrainz.' + (data.current ? '' : ' The current MBID is not among them any more.');
+    summary = earlogTn(data.editions.length + 1, '{n} edition on MusicBrainz.', '{n} editions on MusicBrainz.') + (data.current ? '' : ' ' + earlogT('The current MBID is not among them any more.'));
     applyFilter();
   }
 

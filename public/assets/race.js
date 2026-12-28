@@ -17,6 +17,7 @@
   var modeButtons = root.querySelectorAll('[data-race-mode]');
   var SVG = 'http://www.w3.org/2000/svg';
   var DAY = 86400000;
+  var LANG = window.earlogLang.locale;   // layout.php
 
   // Line colours: the theme's own first, then fixed ones that read on dark and light backgrounds.
   var css = getComputedStyle(document.documentElement);
@@ -62,7 +63,7 @@
     var at = picked.indexOf(id);
     note.hidden = true;
     if (at >= 0) picked.splice(at, 1);
-    else if (picked.length >= max) { note.textContent = 'Up to ' + max + ' artists at once: remove one first.'; note.hidden = false; return; }
+    else if (picked.length >= max) { note.textContent = earlogT('Up to {n} artists at once: remove one first.', { n: max }); note.hidden = false; return; }
     else picked.push(id);
     paintChips();
     remember();
@@ -98,7 +99,7 @@
     var missing = picked.filter(function (id) { return !known[id]; });
     if (!missing.length) { draw(); return; }
     var ticket = ++loading;
-    status.textContent = 'Loading…';
+    status.textContent = earlogT('Loading…');
     fetch(url + '?ids=' + missing.join(','), { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function (data) {
@@ -112,7 +113,7 @@
         if (ticket === loading) status.textContent = '';
         draw();
       })
-      .catch(function (e) { status.textContent = 'Could not load the listens (' + e.message + ').'; });
+      .catch(function (e) { status.textContent = earlogT('Could not load the listens ({error}).', { error: e.message }); });
   }
 
   /* ---- the chart ---- */
@@ -130,15 +131,15 @@
     return 10 * p;
   }
   function compact(v) {
-    if (v >= 1e6) return (+(v / 1e6).toFixed(2)) + 'M';
-    if (v >= 1e3) return (+(v / 1e3).toFixed(1)) + 'k';
-    return String(Math.round(v));
+    if (v >= 1e6) return earlogT('{n}M', { n: (+(v / 1e6).toFixed(2)).toLocaleString(LANG) });
+    if (v >= 1e3) return earlogT('{n}k', { n: (+(v / 1e3).toFixed(1)).toLocaleString(LANG) });
+    return Math.round(v).toLocaleString(LANG);
   }
   function dateOf(day) { return new Date(day * DAY); }
-  function fmtDay(day) { return dateOf(day).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }); }
+  function fmtDay(day) { return dateOf(day).toLocaleDateString(LANG, { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }); }
   function fmtSpan(d) {
     var y = Math.floor(d / 365.25), m = Math.floor((d - y * 365.25) / 30.44);
-    return (y ? y + ' yr ' : '') + m + ' mo';
+    return y ? earlogT('{y} yr {m} mo', { y: y, m: m }) : earlogT('{m} mo', { m: m });
   }
   /** Total of artist a at the end of x (a day, or days since its first listen). */
   function totalAt(a, x) {
@@ -154,7 +155,7 @@
     box.innerHTML = '';
     help.textContent = '';
     if (!shown.length || today === null) {
-      if (!picked.length) box.innerHTML = '<div class="empty-small">Pick an artist on the left.</div>';
+      if (!picked.length) { box.innerHTML = '<div class="empty-small"></div>'; box.firstChild.textContent = earlogT('Pick an artist on the left.'); }
       return;
     }
     var W = Math.max(320, box.clientWidth), H = W < 560 ? 300 : 420;
@@ -174,7 +175,7 @@
     var Y = function (v) { return m.t + ih - v / top * ih; };
 
     var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, width: W, height: H, class: 'race-svg', role: 'img',
-      'aria-label': shown.map(function (a) { return a.name + ': ' + a.total.toLocaleString('en-US') + ' listens'; }).join(', ') });
+      'aria-label': shown.map(function (a) { return earlogTn(a.total, '{name}: {n} listen', '{name}: {n} listens', { name: a.name }); }).join(', ') });
 
     // gridlines and the left axis
     for (var k = 0; k <= 5; k++) {
@@ -186,7 +187,7 @@
     var ticks = [];
     if (mode === 'relative') {
       var years = (x1 - x0) / 365.25, step = Math.max(1, Math.ceil(years / Math.max(2, Math.floor(iw / 70))));
-      for (var t = 0; t * 365.25 <= x1; t += step) ticks.push([t * 365.25, t + ' yr']);
+      for (var t = 0; t * 365.25 <= x1; t += step) ticks.push([t * 365.25, earlogT('{n} yr', { n: t })]);
     } else {
       var y0 = dateOf(x0).getUTCFullYear(), y1 = dateOf(x1).getUTCFullYear();
       var ystep = Math.max(1, Math.ceil((y1 - y0 + 1) / Math.max(2, Math.floor(iw / 60))));
@@ -229,7 +230,7 @@
         var t = el('text', { x: l.x + 6, y: l.y + 4, class: 'race-label', fill: colourOf(l.a.id) }, svg);
         t.textContent = l.a.name.length > 16 ? l.a.name.slice(0, 15) + '…' : l.a.name;
         var title = el('title', {}, t);
-        title.textContent = l.a.name + ': ' + l.a.total.toLocaleString('en-US') + ' listens';
+        title.textContent = earlogTn(l.a.total, '{name}: {n} listen', '{name}: {n} listens', { name: l.a.name });
       });
     }
 
@@ -253,7 +254,7 @@
       }).filter(Boolean).sort(function (p, q) { return q.n - p.n; });
       hover.innerHTML = '';
       var head = document.createElement('strong');
-      head.textContent = mode === 'relative' ? fmtSpan(v) + ' after the first listen' : fmtDay(v);
+      head.textContent = mode === 'relative' ? earlogT('{span} after the first listen', { span: fmtSpan(v) }) : fmtDay(v);
       hover.appendChild(head);
       rows.forEach(function (row) {
         var line = document.createElement('span');
@@ -261,7 +262,7 @@
         var dot = document.createElement('i');
         dot.style.background = colourOf(row.a.id);
         line.appendChild(dot);
-        line.appendChild(document.createTextNode(row.a.name + ' — ' + row.n.toLocaleString('en-US')));
+        line.appendChild(document.createTextNode(row.a.name + ' — ' + row.n.toLocaleString(LANG)));
         hover.appendChild(line);
       });
       hover.hidden = false;
@@ -275,8 +276,8 @@
     hit.addEventListener('pointerleave', function () { guide.setAttribute('visibility', 'hidden'); hover.hidden = true; });
 
     help.textContent = mode === 'relative'
-      ? 'Each line starts at that artist’s first listen: who caught on fastest.'
-      : 'Running totals on the calendar since the first listen of the artists picked.';
+      ? earlogT('Each line starts at that artist’s first listen: who caught on fastest.')
+      : earlogT('Running totals on the calendar since the first listen of the artists picked.');
   }
 
   var resized = 0;

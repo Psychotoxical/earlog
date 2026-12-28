@@ -9,29 +9,29 @@
   <form method="post" action="/artist/<?= (int)$aid ?>/move" class="merge-form">
     <input type="hidden" name="_csrf" value="<?= e(csrf_token()) ?>">
     <div data-move-injected hidden></div>
-    <h2 class="merge-title">Move to another artist</h2>
+    <h2 class="merge-title"><?= e(t('Move to another artist')) ?></h2>
     <p class="muted small-text" data-move-count></p>
-    <p class="muted small-text">Use this to separate artists that share the name &ldquo;<?= e($originalName) ?>&rdquo;, or to correct a wrong artist. Your listening history follows the items, and later scrobbles of them go to the other artist too. Other accounts are not affected.</p>
+    <p class="muted small-text"><?= e(t('Use this to separate artists that share the name “{name}”, or to correct a wrong artist. Your listening history follows the items, and later scrobbles of them go to the other artist too. Other accounts are not affected.', ['name' => $originalName])) ?></p>
     <div class="am-modes">
-      <label><input type="radio" name="dest" value="existing" checked> <span>An artist of my library</span></label>
-      <label><input type="radio" name="dest" value="new"> <span>A new artist with its own page (same name, or another)</span></label>
+      <label><input type="radio" name="dest" value="existing" checked> <span><?= e(t('An artist of my library')) ?></span></label>
+      <label><input type="radio" name="dest" value="new"> <span><?= e(t('A new artist with its own page (same name, or another)')) ?></span></label>
     </div>
     <div data-move-existing>
-      <input class="merge-search" type="search" placeholder="Search your artists…" autocomplete="off" aria-label="Search artists">
+      <input class="merge-search" type="search" placeholder="<?= e(t('Search your artists…')) ?>" autocomplete="off" aria-label="<?= e(t('Search artists')) ?>">
       <ul class="merge-results" aria-live="polite"></ul>
       <input type="hidden" name="dest_artist_id" value="">
     </div>
     <div data-move-new hidden class="move-new">
-      <label class="muted small-text" for="moveNewName">Name</label>
+      <label class="muted small-text" for="moveNewName"><?= e(t('Name')) ?></label>
       <input id="moveNewName" name="new_name" class="mbid-input" value="<?= e($originalName) ?>" maxlength="255">
-      <label class="muted small-text" for="moveNewMbid">MusicBrainz artist MBID or link (optional)</label>
+      <label class="muted small-text" for="moveNewMbid"><?= e(t('MusicBrainz artist MBID or link (optional)')) ?></label>
       <input id="moveNewMbid" name="new_mbid" class="mbid-input" placeholder="https://musicbrainz.org/artist/…" autocomplete="off">
-      <p class="muted small-text">Without an MBID the two artists are told apart by their pages; add the MBID later with Edit MBID. An MBID that already belongs to an artist moves the items to that artist.</p>
+      <p class="muted small-text"><?= e(t('Without an MBID the two artists are told apart by their pages; add the MBID later with Edit MBID. An MBID that already belongs to an artist moves the items to that artist.')) ?></p>
     </div>
     <div class="merge-summary" aria-live="polite"></div>
     <div class="merge-actions">
-      <button class="button primary" type="submit" disabled>Move</button>
-      <button class="button subtle" type="button" data-move-cancel>Cancel</button>
+      <button class="button primary" type="submit" disabled><?= e(t('Move')) ?></button>
+      <button class="button subtle" type="button" data-move-cancel><?= e(t('Cancel')) ?></button>
     </div>
   </form>
 </dialog>
@@ -60,15 +60,18 @@
 
   function all(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); }
   function ticked() { return all('[data-move-release]:checked').concat(all('[data-move-track]:checked')); }
-  function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+  function items(r, t) {   // "2 releases + 1 track", in the page's language
+    var rel = earlogTn(r, '{n} release', '{n} releases'), tr = earlogTn(t, '{n} track', '{n} tracks');
+    return r && t ? rel + ' + ' + tr : r ? rel : tr;
+  }
 
   function refreshOpeners() {
     var r = all('[data-move-release]:checked').length, t = all('[data-move-track]:checked').length;
-    var label = r + t === 0 ? '' : (r && t ? plural(r, 'release') + ' + ' + plural(t, 'track') : r ? plural(r, 'release') : plural(t, 'track'));
+    var label = r + t === 0 ? '' : items(r, t);
     all('[data-move-open]').forEach(function (b) {
       b.disabled = r + t === 0;
-      if (b.hasAttribute('data-move-mbid')) b.textContent = r + t === 0 ? 'Move selected to this one' : 'Move ' + label + ' to this one';
-      else b.textContent = r + t === 0 ? 'Move selected\u2026' : 'Move ' + label + '\u2026';
+      if (b.hasAttribute('data-move-mbid')) b.textContent = r + t === 0 ? earlogT('Move selected to this one') : earlogT('Move {items} to this one', { items: label });
+      else b.textContent = r + t === 0 ? earlogT('Move selected\u2026') : earlogT('Move {items}\u2026', { items: label });
     });
     ['release', 'track'].forEach(function (kind) {
       var items = all('[data-move-' + kind + ']');
@@ -87,8 +90,8 @@
     newBox.hidden = !isNew;
     submit.disabled = isNew ? false : !chosen;
     summary.textContent = isNew
-      ? (newMbid.value.trim() ? 'The selection moves to the artist with this MBID (created if it is not in your library yet).' : 'A new artist is created for the selection (no MBID yet).')
-      : (chosen ? 'Move to \u201C' + chosen.name + '\u201D' + (chosen.sub ? ' (' + chosen.sub + ')' : '') + '.' : 'Pick the artist to move the selection to.');
+      ? (newMbid.value.trim() ? earlogT('The selection moves to the artist with this MBID (created if it is not in your library yet).') : earlogT('A new artist is created for the selection (no MBID yet).'))
+      : (chosen ? (chosen.sub ? earlogT('Move to \u201C{title}\u201D ({sub}).', { title: chosen.name, sub: chosen.sub }) : earlogT('Move to \u201C{title}\u201D.', { title: chosen.name })) : earlogT('Pick the artist to move the selection to.'));
   }
 
   function note(text, cls) {
@@ -108,7 +111,7 @@
   function render(items) {
     items = items.filter(function (a) { return a.id !== current; });
     results.textContent = '';
-    if (!items.length) { note('No other matching artist in your library.', 'merge-empty'); return; }
+    if (!items.length) { note(earlogT('No other matching artist in your library.'), 'merge-empty'); return; }
     items.forEach(function (a) {
       var li = document.createElement('li');
       li.className = 'merge-result';
@@ -119,7 +122,7 @@
       var name = document.createElement('strong');
       name.textContent = a.name;
       var meta = document.createElement('span');
-      meta.textContent = (a.sub ? a.sub + ' \u00B7 ' : '') + Number(a.plays).toLocaleString() + (Number(a.plays) === 1 ? ' play' : ' plays');
+      meta.textContent = (a.sub ? a.sub + ' \u00B7 ' : '') + earlogTn(Number(a.plays), '{n} play', '{n} plays');
       text.appendChild(name); text.appendChild(meta);
       li.appendChild(text);
       li.addEventListener('click', function () { pick(a, li); });
@@ -132,17 +135,17 @@
     var mine = ++seq;
     if (ctrl) ctrl.abort();
     ctrl = new AbortController();
-    note('Searching\u2026', 'merge-empty');
+    note(earlogT('Searching\u2026'), 'merge-empty');
     try {
       var res = await fetch(dlg.getAttribute('data-search-url') + '?q=' + encodeURIComponent(search.value.trim()), { credentials: 'same-origin', headers: { 'Accept': 'application/json' }, signal: ctrl.signal });
       var data = null;
       try { data = JSON.parse(await res.text()); } catch (e) { data = null; }
       if (mine !== seq) return;
-      if (!res.ok || !data || data.ok !== true) { note('Search failed: HTTP ' + res.status, 'merge-error'); return; }
+      if (!res.ok || !data || data.ok !== true) { note(earlogT('Search failed: {error}', { error: 'HTTP ' + res.status }), 'merge-error'); return; }
       render(data.results || []);
     } catch (err) {
       if (err && err.name === 'AbortError') return;
-      if (mine === seq) note('Search failed: ' + (err && err.message ? err.message : err), 'merge-error');
+      if (mine === seq) note(earlogT('Search failed: {error}', { error: err && err.message ? err.message : err }), 'merge-error');
     }
   }
 
@@ -158,7 +161,8 @@
       injected.appendChild(i);
       if (isRelease) r++; else t++;
     });
-    countBox.textContent = (r ? plural(r, 'release') : '') + (r && t ? ' and ' : '') + (t ? plural(t, 'track') : '') + ' selected.';
+    var rel = earlogTn(r, '{n} release', '{n} releases'), tr = earlogTn(t, '{n} track', '{n} tracks');
+    countBox.textContent = earlogT('{items} selected.', { items: r && t ? earlogT('{a} and {b}', { a: rel, b: tr }) : (r ? rel : tr) });
     chosen = null; destId.value = ''; search.value = '';
     var preset = button.getAttribute('data-move-mbid');   // "Move selected to this one" on a MusicBrainz match
     if (preset) {

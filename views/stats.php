@@ -14,25 +14,25 @@ $trackLink = static fn(array $r): string => link_or_text(track_href($aid($r), $r
 else: ?>
 <div class="page-heading" data-mini-bar="controls">   <?php /* the compact bar: the title, the tabs and the page (app.js) */ ?>
   <div>
-    <p class="eyebrow"><?= e(your('YOUR MUSIC')) ?></p>
-    <h1><?= can_edit() ? 'My Library' : 'Library' ?></h1>
-    <p class="muted"><?= e(your('Your artists, releases, tracks and labels, ranked by total plays.')) ?></p>
+    <p class="eyebrow"><?= e(your_t('YOUR MUSIC')) ?></p>
+    <h1><?= e(t(can_edit() ? 'My Library' : 'Library')) ?></h1>
+    <p class="muted"><?= e(your_t('Your artists, releases, tracks and labels, ranked by total plays.')) ?></p>
   </div>
 </div>
 
 <?php
-$tabItems = ['artists' => ['/artists', 'Artists'], 'releases' => ['/releases', 'Releases'], 'tracks' => ['/tracks', 'Tracks'], 'labels' => ['/labels', 'Labels']];
+$tabItems = ['artists' => ['/artists', t('Artists')], 'releases' => ['/releases', t('Releases')], 'tracks' => ['/tracks', t('Tracks')], 'labels' => ['/labels', t('Labels')]];
 $activeTab = $kind;
-$tabsLabel = 'My Library';
+$tabsLabel = t('My Library');
 require __DIR__ . '/partials/tabs.php';
 endif;
 ?>
 <?php
 $pager = static function (string $kind, int $pageNum, bool $hasNext, int $offset, int $count): string {
     if ($pageNum <= 1 && !$hasNext) return '';
-    $out = '<div class="pagination"><span data-mini-page>Page ' . $pageNum . ' · ' . number_format($offset + 1) . '–' . number_format($offset + $count) . '</span><div>';
-    if ($pageNum > 1) $out .= '<a class="button subtle small" rel="prev" title="Keyboard shortcut: Left arrow" href="' . e(purl('/' . $kind)) . '?page=' . ($pageNum - 1) . '">← Previous</a> ';
-    if ($hasNext) $out .= '<a class="button subtle small" rel="next" title="Keyboard shortcut: Right arrow" href="' . e(purl('/' . $kind)) . '?page=' . ($pageNum + 1) . '">Next →</a>';
+    $out = '<div class="pagination"><span data-mini-page>' . e(t('Page {page} · {from}–{to}', ['page' => $pageNum, 'from' => num($offset + 1), 'to' => num($offset + $count)])) . '</span><div>';
+    if ($pageNum > 1) $out .= '<a class="button subtle small" rel="prev" title="' . e(t('Keyboard shortcut: Left arrow')) . '" href="' . e(purl('/' . $kind)) . '?page=' . ($pageNum - 1) . '">' . e(t('← Previous')) . '</a> ';
+    if ($hasNext) $out .= '<a class="button subtle small" rel="next" title="' . e(t('Keyboard shortcut: Right arrow')) . '" href="' . e(purl('/' . $kind)) . '?page=' . ($pageNum + 1) . '">' . e(t('Next →')) . '</a>';
 
     return $out . '</div></div>';
 };
@@ -43,12 +43,12 @@ $covers = $gridKind !== null && list_view($gridKind) === 'covers';
 ?>
 <section class="panel">
   <?php if (!$rows && $pageNum > 1): ?>
-    <div class="empty-state"><strong>No more items</strong><p><a href="<?= e(purl('/' . $kind)) ?>">Back to the first page</a></p></div>
+    <div class="empty-state"><strong><?= e(t('No more items')) ?></strong><p><a href="<?= e(purl('/' . $kind)) ?>"><?= e(t('Back to the first page')) ?></a></p></div>
   <?php elseif (!$rows): ?>
     <div class="empty-state">
       <div class="empty-icon">♫</div>
-      <strong>Nothing here yet</strong>
-      <p><?= $isLabels ? e(your('Your labels appear once the releases you listened to have their labels (Settings › Metadata › Releases › Labels).')) : e(your('Your ' . $kind . ' will appear once scrobbles arrive.')) ?></p>
+      <strong><?= e(t('Nothing here yet')) ?></strong>
+      <p><?= e($isLabels ? your_t('Your labels appear once the releases you listened to have their labels (Settings › Metadata › Releases › Labels).') : your_t(['artists' => 'Your artists will appear once scrobbles arrive.', 'releases' => 'Your releases will appear once scrobbles arrive.', 'tracks' => 'Your tracks will appear once scrobbles arrive.'][$kind] ?? 'Your artists will appear once scrobbles arrive.')) ?></p>
     </div>
   <?php else: ?>
     <?php if ($gridKind !== null): ?><div class="library-tools"><?php $viewKind = $gridKind; require __DIR__ . '/partials/view-menu.php'; ?></div><?php endif; ?>
@@ -57,10 +57,10 @@ $covers = $gridKind !== null && list_view($gridKind) === 'covers';
       <div class="library-row library-header">
         <div class="library-rank">#</div>
         <div class="library-art"></div>
-        <div class="library-name"><?= $isArtists ? 'ARTIST' : ($isTracks ? 'TRACK' : ($isLabels ? 'LABEL' : 'RELEASE')) ?></div>
+        <div class="library-name"><?= e(t($isArtists ? 'ARTIST' : ($isTracks ? 'TRACK' : ($isLabels ? 'LABEL' : 'RELEASE')))) ?></div>
         <?php if (!$isTracks): ?><div class="library-mb"></div><?php endif; ?>
         <div class="library-plays"><?= plays_head() ?></div>
-        <div class="library-date library-last">LAST</div>
+        <div class="library-date library-last"><?= e(t('LAST')) ?></div>
       </div>
       <?php if ($isLabels): ?>
       <?php foreach ($rows as $i => $row): $lHref = label_href((int)$row['label_id'], $row['name']); ?>
@@ -68,9 +68,9 @@ $covers = $gridKind !== null && list_view($gridKind) === 'covers';
           <div class="library-rank"><?= $offset + $i + 1 ?></div>
           <div class="library-art<?= $row['is_logo'] ? ' label-logo-tile' : '' ?>"><?= art_link($lHref, $row['artwork_url']) ?></div>
           <div class="library-name"><strong><?= !empty($row['mbid']) ? '<span class="mb-line">' . label_mb_anchor($row['mbid']) . '</span>' : '' ?><?= link_or_text($lHref, $row['name']) ?></strong>
-            <span><?= number_format($row['releases']) ?> <?= $row['releases'] === 1 ? 'release' : 'releases' ?> · <?= number_format($row['artists']) ?> <?= $row['artists'] === 1 ? 'artist' : 'artists' ?></span></div>
+            <span><?= e(tn((int)$row['releases'], '{n} release', '{n} releases')) ?> · <?= e(tn((int)$row['artists'], '{n} artist', '{n} artists')) ?></span></div>
           <div class="library-mb"><?= label_mb_anchor($row['mbid'] ?: null) ?></div>
-          <div class="library-plays plays-plain"><?= number_format((int)$row['plays']) ?><span class="plays-word"> <?= (int)$row['plays'] === 1 ? 'play' : 'plays' ?></span></div>
+          <div class="library-plays plays-plain"><?= num((int)$row['plays']) ?><span class="plays-word"> <?= e(\App\I18n::plural((int)$row['plays'], 'play', 'plays')) ?></span></div>
           <div class="library-date library-last"><?= played_date_link((int)$row['last_played']) ?></div>
         </div>
       <?php endforeach; ?>
@@ -91,7 +91,7 @@ $covers = $gridKind !== null && list_view($gridKind) === 'covers';
           <?php endif; ?>
           </div>
           <?php if (!$isTracks): ?><div class="library-mb"><?= $isArtists ? artist_mb_anchor($row['artist_mbid']) : release_mb_anchor($row['release_mbid']) ?></div><?php endif; ?>
-          <div class="library-plays plays-plain"><?= number_format((int)$row['plays']) ?><span class="plays-word"> <?= (int)$row['plays'] === 1 ? 'play' : 'plays' ?></span></div>
+          <div class="library-plays plays-plain"><?= num((int)$row['plays']) ?><span class="plays-word"> <?= e(\App\I18n::plural((int)$row['plays'], 'play', 'plays')) ?></span></div>
           <div class="library-date library-last"><?= played_date_link((int)$row['last_played']) ?></div>
         </div>
       <?php endforeach; ?>

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\I18n;
 use DateTimeImmutable;
 use PDO;
 
@@ -107,31 +108,34 @@ final class Overviews
 
         $base = ['level' => 'all', 'total' => 0, 'prevUrl' => null, 'nextUrl' => null];
         $crumbs = static fn(string $title): array => [['Years', \purl('/all-time.html')], [$title, null]];
-        $nerd = static fn(string $title): array => [['Nerd corner', \purl('/nerd-corner.html')], [$title, null]];   // the pages listed on nerd-corner.html
-        $plural = static fn(int $n, string $word): string => number_format($n) . ' ' . $word . ($n === 1 ? '' : 's');
+        $nerd = static fn(string $title): array => [[I18n::text('Nerd corner'), \purl('/nerd-corner.html')], [$title, null]];   // the pages listed on nerd-corner.html
+        // a page of the Nerd corner: its title (translated) as heading and last crumb
+        $page2 = static fn(string $title): array => ['heading' => I18n::text($title), 'crumbs' => $nerd(I18n::text($title))];
 
         if ($page === 'top') {
             Profile::lap('first listen');
             $rows = self::top($db, $uid, $firstYear, $curYear);
             Profile::lap('top of each year');
 
-            return ['overview-top', $base + ['heading' => 'Top of each year', 'crumbs' => $crumbs('Top of each year'), 'headSub' => $plural(count($rows), 'year'), 'nav' => 'top', 'rows' => $rows]];
+            $title = \App\I18n::text('Top of each year');
+            return ['overview-top', $base + ['heading' => $title, 'crumbs' => [[\App\I18n::text('Years'), \purl('/all-time.html')], [$title, null]], 'headSub' => \App\I18n::plural(count($rows), '{n} year', '{n} years'), 'nav' => 'top', 'rows' => $rows]];
         }
 
         if ($page === 'binges') {
             $binges = self::binges($db, $uid);
             Profile::lap('binges');
 
-            return ['overview-binges', $base + ['heading' => 'Binges', 'crumbs' => $nerd('Binges'),
-                'headSub' => 'The most played in ' . self::BINGE_DAYS . ' days', 'nav' => 'binges', 'binges' => $binges]];
+            return ['overview-binges', $base + $page2('Binges') + [
+                'headSub' => I18n::text('The most played in {n} days', ['n' => self::BINGE_DAYS]), 'nav' => 'binges', 'binges' => $binges]];
         }
 
         if ($page === 'comebacks') {
             $sections = ['artist' => self::comebacks($db, $uid, 'artist'), 'release' => self::comebacks($db, $uid, 'release'), 'track' => self::comebacks($db, $uid, 'track')];
             Profile::lap('comebacks');
 
-            return ['overview-comebacks', $base + ['heading' => 'Comebacks', 'crumbs' => $nerd('Comebacks'),
-                'headSub' => $plural($sections['artist']['count'], 'artist') . ', ' . $plural($sections['release']['count'], 'release') . ' and ' . $plural($sections['track']['count'], 'track') . ' back after a year or more',
+            return ['overview-comebacks', $base + $page2('Comebacks') + [
+                'headSub' => I18n::text('{artists}, {releases} and {tracks} back after a year or more', ['artists' => I18n::plural($sections['artist']['count'], '{n} artist', '{n} artists'),
+                    'releases' => I18n::plural($sections['release']['count'], '{n} release', '{n} releases'), 'tracks' => I18n::plural($sections['track']['count'], '{n} track', '{n} tracks')]),
                 'nav' => 'comebacks', 'sections' => $sections]];
         }
 
@@ -139,8 +143,8 @@ final class Overviews
             $rep = self::onRepeat($db, $uid);
             Profile::lap('on repeat');
 
-            return ['overview-on-repeat', $base + $rep + ['heading' => 'On repeat', 'crumbs' => $nerd('On repeat'),
-                'headSub' => $plural(count($rep['runs']), 'run') . ' of ' . self::REPEAT_MIN . ' or more in a row', 'nav' => 'repeat',
+            return ['overview-on-repeat', $base + $rep + $page2('On repeat') + [
+                'headSub' => I18n::plural(count($rep['runs']), '{n} run of {min} or more in a row', '{n} runs of {min} or more in a row', ['min' => self::REPEAT_MIN]), 'nav' => 'repeat',
                 'first' => $first]];
         }
 
@@ -148,37 +152,37 @@ final class Overviews
             $clock = self::clock($db, $uid);
             Profile::lap('listening clock');
 
-            return ['overview-listening-clock', $base + $clock + ['heading' => 'Listening clock', 'crumbs' => $nerd('Listening clock'),
-                'headSub' => 'By day of the week and hour', 'nav' => 'clock']];
+            return ['overview-listening-clock', $base + $clock + $page2('Listening clock') + [
+                'headSub' => I18n::text('By day of the week and hour'), 'nav' => 'clock']];
         }
 
         if ($page === 'curiosity') {
             $cur = self::curiosity($db, $uid);
             Profile::lap('curiosity');
 
-            return ['overview-curiosity', $base + $cur + ['heading' => 'Curiosity meter', 'crumbs' => $nerd('Curiosity meter'),
-                'headSub' => 'Artists in every ' . self::CURIOSITY_BLOCK . ' listens', 'nav' => 'curiosity']];
+            return ['overview-curiosity', $base + $cur + $page2('Curiosity meter') + [
+                'headSub' => I18n::text('Artists in every {n} listens', ['n' => self::CURIOSITY_BLOCK]), 'nav' => 'curiosity']];
         }
 
         if ($page === 'decades') {
             $dec = self::decades($db, $uid);
             Profile::lap('decades');
 
-            return ['overview-decades', $base + $dec + ['heading' => 'Release decades', 'crumbs' => $nerd('Release decades'),
-                'headSub' => 'When the music first came out', 'nav' => 'decades']];
+            return ['overview-decades', $base + $dec + $page2('Release decades') + [
+                'headSub' => I18n::text('When the music first came out'), 'nav' => 'decades']];
         }
 
         if ($page === 'fresh-or-old') {
             $fr = self::fresh($db, $uid);
             Profile::lap('fresh or old');
 
-            return ['overview-fresh-or-old', $base + $fr + ['heading' => 'Fresh or old', 'crumbs' => $nerd('Fresh or old'),
-                'headSub' => 'How old the releases were when first played', 'nav' => 'fresh']];
+            return ['overview-fresh-or-old', $base + $fr + $page2('Fresh or old') + [
+                'headSub' => I18n::text('How old the releases were when first played'), 'nav' => 'fresh']];
         }
 
         if ($page === 'weird-stats') {
-            return ['overview-weird-stats', $base + WeirdStats::build($db, $uid) + ['heading' => 'Weird stats', 'crumbs' => $nerd('Weird stats'),
-                'headSub' => 'Odd numbers about the whole history', 'nav' => 'weird']];
+            return ['overview-weird-stats', $base + WeirdStats::build($db, $uid) + $page2('Weird stats') + [
+                'headSub' => I18n::text('Odd numbers about the whole history'), 'nav' => 'weird']];
         }
 
         if ($page === 'every-year') {
@@ -186,8 +190,9 @@ final class Overviews
             Profile::lap('every year');
             $full = static fn(array $sec): int => count(array_filter($sec['items'], static fn(array $r): bool => $r['missed'] === []));
 
-            return ['overview-every-year', $base + ['heading' => 'Every year', 'crumbs' => $nerd('Every year'),
-                'headSub' => $plural($full($sections['artist']), 'artist') . ', ' . $plural($full($sections['release']), 'release') . ' and ' . $plural($full($sections['track']), 'track') . ' heard every year since ' . $firstYear,
+            return ['overview-every-year', $base + $page2('Every year') + [
+                'headSub' => I18n::text('{artists}, {releases} and {tracks} heard every year since {year}', ['artists' => I18n::plural($full($sections['artist']), '{n} artist', '{n} artists'),
+                    'releases' => I18n::plural($full($sections['release']), '{n} release', '{n} releases'), 'tracks' => I18n::plural($full($sections['track']), '{n} track', '{n} tracks'), 'year' => $firstYear]),
                 'nav' => 'every-year', 'sections' => $sections]];
         }
 
@@ -195,8 +200,8 @@ final class Overviews
             $sections = ['artist' => self::lifespans($db, $uid, 'artist'), 'release' => self::lifespans($db, $uid, 'release')];
             Profile::lap('lifespans');
 
-            return ['overview-lifespans', $base + ['heading' => 'Lifespans', 'crumbs' => $nerd('Lifespans'),
-                'headSub' => $plural(count($sections['artist']['items']), 'artist') . ' and ' . $plural(count($sections['release']['items']), 'release'),
+            return ['overview-lifespans', $base + $page2('Lifespans') + [
+                'headSub' => I18n::text('{artists} and {releases}', ['artists' => I18n::plural(count($sections['artist']['items']), '{n} artist', '{n} artists'), 'releases' => I18n::plural(count($sections['release']['items']), '{n} release', '{n} releases')]),
                 'nav' => 'lifespans', 'sections' => $sections]];
         }
 
@@ -204,8 +209,8 @@ final class Overviews
             $years = self::monthlyTop($db, $uid);
             Profile::lap('top artist of each month');
 
-            return ['overview-monthly-top', $base + ['heading' => 'Artist of the month', 'crumbs' => $nerd('Artist of the month'),
-                'headSub' => $plural(array_sum(array_map(static fn(array $r): int => count(array_filter($r['months'])), $years)), 'month'),
+            return ['overview-monthly-top', $base + $page2('Artist of the month') + [
+                'headSub' => I18n::plural(array_sum(array_map(static fn(array $r): int => count(array_filter($r['months'])), $years)), '{n} month', '{n} months'),
                 'nav' => 'monthly', 'years' => $years]];
         }
 
@@ -214,7 +219,8 @@ final class Overviews
             $years = self::discoveryYears($db, $uid, $firstYear, $curYear);
             Profile::lap('discovery of each year');
 
-            return ['overview-discovery', $base + ['heading' => 'Discovery of each year', 'crumbs' => $crumbs('Discovery of each year'), 'headSub' => $plural(count($years), 'year'), 'nav' => 'discovery', 'years' => $years]];
+            $title = \App\I18n::text('Discovery of each year');
+            return ['overview-discovery', $base + ['heading' => $title, 'crumbs' => [[\App\I18n::text('Years'), \purl('/all-time.html')], [$title, null]], 'headSub' => \App\I18n::plural(count($years), '{n} year', '{n} years'), 'nav' => 'discovery', 'years' => $years]];
         }
 
         Profile::lap('first listen');
@@ -234,7 +240,7 @@ final class Overviews
 
         $shared = [
             'milestones' => $milestones,
-            'milestoneLabel' => $step % 1000 === 0 ? ($step / 1000) . 'k' : number_format($step),
+            'milestoneLabel' => $step % 1000 === 0 ? I18n::text('{n}k', ['n' => $step / 1000]) : I18n::number($step),
             'scrobbles' => array_sum($daily),
         ];
 
@@ -242,13 +248,13 @@ final class Overviews
             $grid = self::pixelGrid($firstDay, $today, $daily, $thresholds, $milestoneByDay);
 
             return ['overview-pixel-grid', $base + $shared + $grid + [
-                'heading' => 'Pixel grid', 'crumbs' => $nerd('Pixel grid'), 'nav' => 'pixel',
-                'headSub' => $plural($grid['days'], 'day') . ' · ' . $plural((int)$shared['scrobbles'], 'listen'),
+                'heading' => I18n::text('Pixel grid'), 'crumbs' => $nerd(I18n::text('Pixel grid')), 'nav' => 'pixel',
+                'headSub' => I18n::plural($grid['days'], '{n} day', '{n} days') . ' · ' . I18n::plural((int)$shared['scrobbles'], '{n} listen', '{n} listens'),
             ]];
         }
 
         $rows = self::yearToYear($firstDay, $today, $firstYear, $curYear, $daily, $thresholds, $milestoneByDay);
-        $monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        $monthNames = array_map(static fn(int $m): string => I18n::date('M', gmmktime(12, 0, 0, $m, 15, 2024)), range(1, 12));
         $monthLabels = [];
         $col = 0;
         foreach (self::MONTH_DAYS as $i => $days) {
@@ -257,8 +263,8 @@ final class Overviews
         }
 
         return ['overview-year-to-year', $base + $shared + [
-            'heading' => 'Year to year', 'crumbs' => $nerd('Year to year'), 'nav' => 'y2y',
-            'headSub' => $plural(self::dayCount($firstDay, $today), 'day') . ' · ' . $plural((int)$shared['scrobbles'], 'listen'),
+            'heading' => I18n::text('Year to year'), 'crumbs' => $nerd(I18n::text('Year to year')), 'nav' => 'y2y',
+            'headSub' => I18n::plural(self::dayCount($firstDay, $today), '{n} day', '{n} days') . ' · ' . I18n::plural((int)$shared['scrobbles'], '{n} listen', '{n} listens'),
             'rows' => $rows, 'monthLabels' => $monthLabels,
         ]];
     }
@@ -647,7 +653,7 @@ final class Overviews
 
     public static function decadeLabel(int $decade): string
     {
-        return $decade < self::DECADE_FIRST ? 'Before ' . self::DECADE_FIRST : $decade . 's';
+        return $decade < self::DECADE_FIRST ? I18n::text('Before {year}', ['year' => self::DECADE_FIRST]) : I18n::text('{decade}s', ['decade' => $decade]);
     }
 
     /**
@@ -738,7 +744,7 @@ final class Overviews
         $firstYear = (int)date('Y', $first);
         $days = (int)floor(($first - $ts) / 86400);
         if ($precision === 'day' && $days <= 7) {
-            $words = $days < 0 ? 'before release' : ($days === 0 ? 'on release day' : ($days === 1 ? 'the day after' : $days . ' days after'));
+            $words = $days < 0 ? 'before release' : ($days === 0 ? 'on release day' : ($days === 1 ? 'the day after' : $days . ' days after'));   // in English: the page reads it (overview-fresh-or-old.php)
             return [0, $words];
         }
         if ($precision !== 'day' && $firstYear <= $year) {
@@ -815,7 +821,7 @@ final class Overviews
             foreach ($list as $rid => [$first, $n, $bucket, $words]) {
                 if (isset($names[$rid])) {
                     $out[$part][] = $names[$rid] + ['id' => $rid, 'first' => $first, 'listens' => $n, 'gap' => $words, 'age' => $found[$rid][4],
-                        'released' => $dates[$rid][2] === 'day' ? date('j F Y', $dates[$rid][1]) : ($dates[$rid][2] === 'month' ? date('F Y', $dates[$rid][1]) : (string)$dates[$rid][0])];
+                        'released' => $dates[$rid][2] === 'day' ? I18n::date('j F Y', $dates[$rid][1]) : ($dates[$rid][2] === 'month' ? I18n::date('F Y', $dates[$rid][1]) : (string)$dates[$rid][0])];
                 }
             }
         }
@@ -1378,7 +1384,7 @@ final class Overviews
                 $from = (int)strtotime($key . '-01 00:00:00');
                 $to = (int)strtotime($key . '-01 00:00:00 +1 month');
                 $months[] = [
-                    'key' => $key, 'label' => date('F Y', $from), 'short' => date('M', $from),
+                    'key' => $key, 'label' => I18n::date('F Y', $from), 'short' => I18n::date('M', $from),
                     'aid' => $aid, 'name' => $name, 'href' => \artist_href($aid, $name),
                     'art' => ArtistImages::url($db, $original, $aid) ?? Timeline::artistCover($db, $uid, $original, $from, $to),
                     'plays' => $plays, 'total' => $totals[$key],
@@ -1637,7 +1643,7 @@ final class Overviews
                         $seenYear[$year] = true;
                         $yearLabels[] = ['col' => $week, 'text' => (string)$year];
                     }
-                    $cells[] = ['date' => $key, 'n' => $n, 'shade' => self::shade($n, $thresholds), 'label' => $cursor->format('M j, Y'), 'ms' => $milestoneByDay[$key] ?? null];
+                    $cells[] = ['date' => $key, 'n' => $n, 'shade' => self::shade($n, $thresholds), 'label' => I18n::date('M j, Y', $cursor->getTimestamp()), 'ms' => $milestoneByDay[$key] ?? null];
                 }
                 $cursor = $cursor->modify('+1 day');
             }
@@ -1673,7 +1679,7 @@ final class Overviews
                         continue;
                     }
                     $n = $daily[$key] ?? 0;
-                    $cells[] = ['date' => $key, 'n' => $n, 'shade' => self::shade($n, $thresholds), 'label' => date('M j, Y', mktime(12, 0, 0, $m, $d, $y)), 'ms' => $milestoneByDay[$key] ?? null];
+                    $cells[] = ['date' => $key, 'n' => $n, 'shade' => self::shade($n, $thresholds), 'label' => I18n::date('M j, Y', mktime(12, 0, 0, $m, $d, $y)), 'ms' => $milestoneByDay[$key] ?? null];
                 }
             }
             $rows[] = ['year' => $y, 'cells' => $cells];

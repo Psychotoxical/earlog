@@ -388,6 +388,8 @@ SQL);
         if (!in_array('public', $names, true)) $db->exec("ALTER TABLE users ADD COLUMN public INTEGER NOT NULL DEFAULT 1");
         // Theme overrides (Settings › Theme): JSON of CSS variable => value, only what differs from app.css.
         if (!in_array('theme', $names, true)) $db->exec("ALTER TABLE users ADD COLUMN theme TEXT NOT NULL DEFAULT ''");
+        // Language of the pages (Settings › Account): a code of App\I18n::codes() (a file of app/lang/), '' = the browser's.
+        if (!in_array('language', $names, true)) $db->exec("ALTER TABLE users ADD COLUMN language TEXT NOT NULL DEFAULT ''");
         // Former usernames, so links to /u/<old name> keep working after a rename (an account that takes the name later wins).
         $db->exec("CREATE TABLE IF NOT EXISTS username_history (old_username TEXT PRIMARY KEY COLLATE NOCASE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, changed_at INTEGER NOT NULL)");
         $db->exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email) WHERE email <> ''");

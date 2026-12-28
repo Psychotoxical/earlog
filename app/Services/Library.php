@@ -321,7 +321,7 @@ final class Library {
         foreach ($q->fetchAll() as $r) {
             if ((int)$r['same'] > 1) {
                 $m = self::validMbid($r['mbid'] ?? '');
-                $out[(int)$r['id']] = ($m !== '' ? 'MB ' . substr($m, 0, 8) : 'no MBID') . ' · #' . (int)$r['id'];
+                $out[(int)$r['id']] = ($m !== '' ? 'MB ' . substr($m, 0, 8) : \App\I18n::text('no MBID')) . ' · #' . (int)$r['id'];
             }
         }
         return $out;

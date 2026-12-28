@@ -7,11 +7,13 @@
   tip.className = 'tip';
   tip.hidden = true;
   document.body.appendChild(tip);
-  var monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var LANG = window.earlogLang.locale;   // layout.php
+  var monthNames = [];
+  for (var mi = 0; mi < 12; mi++) monthNames.push(new Date(2024, mi, 15).toLocaleDateString(LANG, { month: 'long' }));
   document.querySelectorAll('[data-lifespans]').forEach(setup);
 
   function setup(root) {
-  var noun = root.getAttribute('data-noun') || 'artists';
+  var rel = root.getAttribute('data-noun') === 'releases';   // the texts of each kind are whole sentences (other languages change the words around it)
   var param = root.getAttribute('data-param') || 'sort';
   var list = root.querySelector('[data-ls-rows]');
   var rows = Array.prototype.slice.call(list.children);
@@ -33,16 +35,16 @@
     return { name: r.getAttribute('data-name'), first: num(r, 'first'), last: num(r, 'last'), plays: num(r, 'plays') };
   });
   var yearOf = function (t) { return new Date(t * 1000).getFullYear(); };
-  var fmt = function (n) { return n.toLocaleString('en-US'); };
-  var years = function (s) { var y = Math.round(s / YEAR); return y <= 1 ? 'about a year' : y + ' years'; };
-  var monthYear = function (t) { return new Date(t * 1000).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }); };
+  var fmt = function (n) { return n.toLocaleString(LANG); };
+  var years = function (s) { var y = Math.round(s / YEAR); return y <= 1 ? earlogT('about a year') : earlogTn(y, '{n} year', '{n} years'); };
+  var monthYear = function (t) { return new Date(t * 1000).toLocaleDateString(LANG, { month: 'long', year: 'numeric' }); };
   /** "A, B and C" (bold), "A, B, C and 4 more" past max. */
   function names(list, max) {
     max = max || 3;
     var shown = list.slice(0, max).map(function (a) { return '<strong>' + esc(a.name) + '</strong>'; });
     var more = list.length - shown.length;
-    if (more > 0) return shown.join(', ') + ' and ' + more + ' more';
-    return shown.length > 1 ? shown.slice(0, -1).join(', ') + ' and ' + shown[shown.length - 1] : shown.join('');
+    if (more > 0) return earlogTn(more, '{list} and {n} more', '{list} and {n} more', { list: shown.join(', ') });
+    return shown.length > 1 ? earlogT('{list} and {last}', { list: shown.slice(0, -1).join(', '), last: shown[shown.length - 1] }) : shown.join('');
   }
   function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
   var byPlays = function (a, b) { return b.plays - a.plays; };
@@ -52,29 +54,33 @@
       var y1 = Math.max.apply(null, info.map(function (a) { return yearOf(a.first); }));
       var old = info.filter(function (a) { return yearOf(a.first) === y0; }).sort(byPlays);
       var fresh = info.filter(function (a) { return yearOf(a.first) === y1; }).sort(byPlays);
-      var t = old.length + ' of these ' + info.length + ' ' + noun + ' were already there in ' + y0 + ', the first year: ' + names(old) + '.';
-      if (y1 > y0) t += ' The newest arrivals, from ' + y1 + ': ' + names(fresh) + '.';
+      var v = { total: info.length, year: y0, names: names(old) };
+      var t = rel ? earlogTn(old.length, '{n} of these {total} releases was already there in {year}, the first year: {names}.', '{n} of these {total} releases were already there in {year}, the first year: {names}.', v)
+        : earlogTn(old.length, '{n} of these {total} artists was already there in {year}, the first year: {names}.', '{n} of these {total} artists were already there in {year}, the first year: {names}.', v);
+      if (y1 > y0) t += ' ' + earlogT('The newest arrivals, from {year}: {names}.', { year: y1, names: names(fresh) });
       return t;
     },
     plays: function () {
       var s = info.slice().sort(byPlays), all = 0, top10 = 0;
       s.forEach(function (a, i) { all += a.plays; if (i < 10) top10 += a.plays; });
-      var t = '<strong>' + esc(s[0].name) + '</strong> leads with ' + fmt(s[0].plays) + ' listens';
+      var b = function (a) { return '<strong>' + esc(a.name) + '</strong>'; };
+      var t;
       if (s.length > 2) {
-        t += s[0].plays > s[1].plays + s[2].plays
-          ? ', more than <strong>' + esc(s[1].name) + '</strong> and <strong>' + esc(s[2].name) + '</strong> together.'
-          : ', ahead of <strong>' + esc(s[1].name) + '</strong> (' + fmt(s[1].plays) + ') and <strong>' + esc(s[2].name) + '</strong> (' + fmt(s[2].plays) + ').';
-      } else t += '.';
-      if (s.length > 10) t += ' The top 10 make up ' + Math.round(top10 / all * 100) + ' % of the listens of these ' + s.length + ' ' + noun + '.';
+        t = s[0].plays > s[1].plays + s[2].plays
+          ? earlogTn(s[0].plays, '{first} leads with {n} listen, more than {second} and {third} together.', '{first} leads with {n} listens, more than {second} and {third} together.', { first: b(s[0]), second: b(s[1]), third: b(s[2]) })
+          : earlogTn(s[0].plays, '{first} leads with {n} listen, ahead of {second} ({secondN}) and {third} ({thirdN}).', '{first} leads with {n} listens, ahead of {second} ({secondN}) and {third} ({thirdN}).', { first: b(s[0]), second: b(s[1]), secondN: fmt(s[1].plays), third: b(s[2]), thirdN: fmt(s[2].plays) });
+      } else t = earlogTn(s[0].plays, '{first} leads with {n} listen.', '{first} leads with {n} listens.', { first: b(s[0]) });
+      if (s.length > 10) t += ' ' + (rel ? earlogT('The top 10 make up {share} % of the listens of these {n} releases.', { share: Math.round(top10 / all * 100), n: s.length })
+        : earlogT('The top 10 make up {share} % of the listens of these {n} artists.', { share: Math.round(top10 / all * 100), n: s.length }));
       return t;
     },
     span: function () {
       var s = info.slice().sort(function (a, b) { return (b.last - b.first) - (a.last - a.first); });
       var long = s[0], short = s[s.length - 1];
       var over = info.filter(function (a) { return a.last - a.first > 15 * YEAR; }).length;
-      var t = '<strong>' + esc(long.name) + '</strong> spans the longest: ' + years(long.last - long.first) + ', from ' + yearOf(long.first) + ' to ' + yearOf(long.last) + '.';
-      if (over > 1) t += ' ' + over + ' ' + noun + ' span more than 15 years.';
-      if (short !== long) t += ' The shortest, <strong>' + esc(short.name) + '</strong>, fits in ' + years(Math.max(short.last - short.first, 1)) + ' and still has ' + fmt(short.plays) + ' listens.';
+      var t = earlogT('{name} spans the longest: {length}, from {from} to {to}.', { name: '<strong>' + esc(long.name) + '</strong>', length: years(long.last - long.first), from: yearOf(long.first), to: yearOf(long.last) });
+      if (over > 1) t += ' ' + (rel ? earlogT('{n} releases span more than 15 years.', { n: over }) : earlogT('{n} artists span more than 15 years.', { n: over }));
+      if (short !== long) t += ' ' + earlogTn(short.plays, 'The shortest, {name}, fits in {length} and still has {n} listen.', 'The shortest, {name}, fits in {length} and still has {n} listens.', { name: '<strong>' + esc(short.name) + '</strong>', length: years(Math.max(short.last - short.first, 1)) });
       return t;
     },
     last: function () {
@@ -83,10 +89,10 @@
       var newest = Math.max.apply(null, info.map(function (a) { return yearOf(a.first); }));
       var fresh = info.filter(function (a) { return yearOf(a.first) >= newest - 1; }).sort(byPlays);
       var t = recent.length
-        ? 'Played in the last 30 days: ' + names(recent, 4) + '.'
-        : 'None of these ' + noun + ' was played in the last 30 days.';
-      if (fresh.length && fresh.length < info.length / 2) t += ' First heard since ' + (newest - 1) + ': ' + names(fresh) + '.';
-      if (nowS - gone.last > 90 * 86400) t += ' Gone the longest: <strong>' + esc(gone.name) + '</strong>, last played in ' + monthYear(gone.last) + '.';
+        ? earlogT('Played in the last 30 days: {names}.', { names: names(recent, 4) })
+        : (rel ? earlogT('None of these releases was played in the last 30 days.') : earlogT('None of these artists was played in the last 30 days.'));
+      if (fresh.length && fresh.length < info.length / 2) t += ' ' + earlogT('First heard since {year}: {names}.', { year: newest - 1, names: names(fresh) });
+      if (nowS - gone.last > 90 * 86400) t += ' ' + earlogT('Gone the longest: {name}, last played in {month}.', { name: '<strong>' + esc(gone.name) + '</strong>', month: monthYear(gone.last) });
       return t;
     }
   };
@@ -120,7 +126,7 @@
     var head = document.createElement('strong');
     head.textContent = monthNames[mm % 12] + ' ' + (y0 + Math.floor(mm / 12));
     var line = document.createElement('span');
-    line.textContent = svg.closest('.ls-row').getAttribute('data-name') + ' — ' + (n ? n.toLocaleString('en-US') + ' listen' + (n === 1 ? '' : 's') : 'no listens');
+    line.textContent = svg.closest('.ls-row').getAttribute('data-name') + ' — ' + (n ? earlogTn(n, '{n} listen', '{n} listens') : earlogT('no listens'));
     tip.appendChild(head);
     tip.appendChild(line);
     tip.hidden = false;

@@ -6,21 +6,22 @@
 use App\Services\NextUp;
 
 $nextRelease = $nextUp['kind'] === 'release';
-$nextNoun = $nextRelease ? 'release' : 'artist';
-$nextTimes = static fn(int $n): string => number_format($n) . ($n === 1 ? ' time' : ' times');
-$nextPct = static fn(float $v): string => (round($v * 100) < 1 ? '<1' : (string)round($v * 100)) . '% of the times';
+$nextTimes = static fn(int $n): string => tn($n, '{n} time', '{n} times');
+$nextPct = static fn(float $v): string => t('{pct}% of the times', ['pct' => round($v * 100) < 1 ? '<1' : (string)round($v * 100)]);
+$nextVars = ['minutes' => intdiv(NextUp::GAP, 60), 'songs' => NextUp::RELEASE_MIN_TRACKS, 'moves' => $nextTimes((int)$nextUp['moves']), 'ends' => $nextTimes((int)$nextUp['ends'])];
 ?>
-<p class="muted small-text next-sum">Each time the listening went on to another <?= $nextNoun ?> within <?= intdiv(NextUp::GAP, 60) ?> minutes<?= $nextRelease ? ', after ' . NextUp::RELEASE_MIN_TRACKS . ' different songs of this one or more (one song alone is shuffle or a playlist)' : '' ?>, that <?= $nextNoun ?> counts once;
-  those that came next twice or more are listed. Another <?= $nextNoun ?> came next <?= $nextTimes((int)$nextUp['moves']) ?>; the listening stopped there <?= $nextTimes((int)$nextUp['ends']) ?>.</p>
+<p class="muted small-text next-sum"><?= e($nextRelease
+  ? t('Each time the listening went on to another release within {minutes} minutes, after {songs} different songs of this one or more (one song alone is shuffle or a playlist), that release counts once; those that came next twice or more are listed. Another release came next {moves}; the listening stopped there {ends}.', $nextVars)
+  : t('Each time the listening went on to another artist within {minutes} minutes, that artist counts once; those that came next twice or more are listed. Another artist came next {moves}; the listening stopped there {ends}.', $nextVars)) ?></p>
 <?php if (!$nextUp['items']): ?>
-<div class="empty-small">No <?= $nextNoun ?> came right after this one twice yet.</div>
+<div class="empty-small"><?= e($nextRelease ? t('No release came right after this one twice yet.') : t('No artist came right after this one twice yet.')) ?></div>
 <?php else: $nextMax = (int)$nextUp['items'][0]['times']; ?>
 <div class="library-grid">
   <div class="library-row library-header">
     <div class="library-rank">#</div>
     <div class="library-art"></div>
-    <div class="library-name"><?= $nextRelease ? 'RELEASE' : 'ARTIST' ?></div>
-    <div class="library-plays">TIMES</div>
+    <div class="library-name"><?= e($nextRelease ? t('RELEASE') : t('ARTIST')) ?></div>
+    <div class="library-plays"><?= e(t('TIMES')) ?></div>
   </div>
   <?php foreach ($nextUp['items'] as $i => $it): ?>
   <div class="library-row">

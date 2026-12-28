@@ -149,6 +149,67 @@ function your(string $text): string {
     return preg_replace_callback('/\b(your|Your|YOUR)\b/', static fn(array $m): string => $m[1] === 'YOUR' ? mb_strtoupper($poss) : $poss, $text) ?? $text;
 }
 
+/* ---- Translation (App\I18n): the English text is written in the code and is the key of its translations (app/lang/<code>.php). ---- */
+
+/** A translated text, {placeholders} filled in: t('Hello {name}', ['name' => $n]). */
+function t(string $en, array $vars = []): string {
+    return \App\I18n::text($en, $vars);
+}
+/** "{n} listen" / "{n} listens" by the language's plural rule, {n} written as a number of the language. */
+function tn(int|float $n, string $one, string $many, array $vars = []): string {
+    return \App\I18n::plural($n, $one, $many, $vars);
+}
+/**
+ * A translated sentence as HTML, with markup inside it: the text is escaped and each {key} becomes the HTML given for it,
+ * th('Run {cmd} on the server', ['cmd' => '<code>php x.php</code>']). The HTML is inserted as it is: escape what it holds.
+ */
+function th(string $en, array $html = []): string {
+    $out = e(\App\I18n::text($en));
+    foreach ($html as $key => $fragment) $out = str_replace('{' . $key . '}', (string)$fragment, $out);
+    return $out;
+}
+/** An English text kept to be translated later (by t(), tn() or th() on a variable): returns it as it is; the translation test reads it like t(). */
+function t_key(string $en): string {
+    return $en;
+}
+/** th() with a plural: tn($n, $one, $many) as HTML, each {key} of $html put in as it is. */
+function thn(int|float $n, string $one, string $many, array $html = []): string {
+    $out = e(\App\I18n::plural($n, $one, $many));
+    foreach ($html as $key => $fragment) $out = str_replace('{' . $key . '}', (string)$fragment, $out);
+    return $out;
+}
+/** A CSS string ("Last played "), for content: in a custom property; any character but plain ASCII is escaped the CSS way. */
+function css_string(string $s): string {
+    return '"' . preg_replace_callback('/[^\x20-\x7e]|["\\\\<>]/u', static fn(array $m): string => '\\' . dechex(mb_ord($m[0])) . ' ', $s) . '"';
+}
+/** A rounded number as PHP writes it (3, 2.5, <0.1), with the language's decimal mark (2,5 in French). */
+function num_plain(int|float|string $v): string {
+    return \App\I18n::decimalMark((string)$v);
+}
+/** A number written the language's way (1,234.5 / 1 234,5). */
+function num(int|float $n, int $decimals = 0): string {
+    return \App\I18n::number($n, $decimals);
+}
+/** date() in the language: its order ("M j, Y" => "j M Y") and its month and day names. */
+function ldate(string $format, ?int $ts = null): string {
+    return \App\I18n::date($format, $ts);
+}
+/**
+ * your() for a translated text. In English, your() as always. In another language the entry gives the wordings: 'own' (your own
+ * pages), 'other' (someone's profile, with {name}) and 'solo' (the profile of a single-account server, no name); a plain string is used
+ * as it is.
+ */
+function your_t(string $en, array $vars = []): string {
+    $entry = \App\I18n::entry($en);
+    if (!is_array($entry)) {
+        return $entry === null ? your($vars === [] ? $en : \App\I18n::fill($en, $vars)) : \App\I18n::fill((string)$entry, $vars);
+    }
+    $owner = profile_owner();
+    $form = can_edit() || $owner === null ? 'own' : (!empty($owner['solo']) ? 'solo' : 'other');
+    $name = (string)($owner['username'] ?? '');
+    return \App\I18n::fill((string)($entry[$form] ?? $entry['own'] ?? $en), $vars + ['name' => $en === mb_strtoupper($en) ? mb_strtoupper($name) : $name]);   // a heading in capitals has the name in capitals too
+}
+
 /** The theme of the page being shown, as a ready :root rule ('' = the defaults of app.css). Set once by the router. */
 function user_theme_css(?string $set = null): string {
     static $css = '';
@@ -297,7 +358,6 @@ function page(string $title, string $view, array $data = []): void {
     require dirname(__DIR__) . '/views/layout.php';
 }
 
-/** Link targets for entities; null when the row has no id (it then renders as plain text). */
 /**
  * The credit of a picture from Wikimedia Commons, as its licence asks: "Photo: <author> · <licence> · Wikimedia Commons", the author
  * linking to the file's page on Commons and the licence to its text. Empty for no credit.
@@ -305,14 +365,15 @@ function page(string $title, string $view, array $data = []): void {
  */
 function picture_credit(?array $c, string $class = ''): string {
     if ($c === null) return '';
-    $author = $c['author'] !== '' ? $c['author'] : 'unknown author';
+    $author = $c['author'] !== '' ? $c['author'] : t('unknown author');
     $license = $c['license'] === '' ? '' : ($c['license_url'] !== ''
         ? ' · <a href="' . e($c['license_url']) . '" target="_blank" rel="noopener noreferrer">' . e($c['license']) . '</a>'
         : ' · ' . e($c['license']));
-    return '<span class="picture-credit' . ($class !== '' ? ' ' . e($class) : '') . '">Photo: <a href="' . e($c['page']) . '" target="_blank" rel="noopener noreferrer" title="' . e($author) . ' on Wikimedia Commons">'
+    return '<span class="picture-credit' . ($class !== '' ? ' ' . e($class) : '') . '">' . e(t('Photo:')) . ' <a href="' . e($c['page']) . '" target="_blank" rel="noopener noreferrer" title="' . e(t('{author} on Wikimedia Commons', ['author' => $author])) . '">'
         . e($author) . '</a>' . $license . ' · Wikimedia Commons</span>';
 }
 
+/** Link targets for entities; null when the row has no id (it then renders as plain text). */
 function artist_href(?int $id, ?string $name): ?string {
     return $id ? purl('/artist/' . $id . slug_tail($name)) : null;
 }
@@ -381,19 +442,19 @@ function list_pager(array $pg): string {
     $show = array_values(array_unique($show)); sort($show);
     $link = static function (int $n, string $text, string $label, string $cls = '', string $rel = '') use ($pg): string {
         return '<a class="pg-link' . $cls . '" href="' . e(list_page_url($pg, $n)) . '#list-' . e($pg['param']) . '" data-pg-link'
-            . ($rel !== '' ? ' rel="' . $rel . '" title="Keyboard shortcut: ' . ($rel === 'prev' ? 'Left' : 'Right') . ' arrow"' : '')
+            . ($rel !== '' ? ' rel="' . $rel . '" title="' . e(t($rel === 'prev' ? 'Keyboard shortcut: Left arrow' : 'Keyboard shortcut: Right arrow')) . '"' : '')
             . ' aria-label="' . e($label) . '">' . $text . '</a>';
     };
-    $out = '<nav class="list-pager" aria-label="Pages of the list"><span class="pg-info">' . number_format($pg['offset'] + 1) . '–'
-        . number_format(min($pg['total'], $pg['offset'] + $pg['per'])) . ' of ' . number_format($pg['total']) . '</span><div class="pg-links">';
-    $out .= $cur > 1 ? $link($cur - 1, '‹', 'Previous page', ' pg-step', 'prev') : '<span class="pg-link pg-step is-off" aria-hidden="true">‹</span>';
+    $out = '<nav class="list-pager" aria-label="' . e(t('Pages of the list')) . '"><span class="pg-info">'
+        . e(t('{from}–{to} of {total}', ['from' => num($pg['offset'] + 1), 'to' => num(min($pg['total'], $pg['offset'] + $pg['per'])), 'total' => num($pg['total'])])) . '</span><div class="pg-links">';
+    $out .= $cur > 1 ? $link($cur - 1, '‹', t('Previous page'), ' pg-step', 'prev') : '<span class="pg-link pg-step is-off" aria-hidden="true">‹</span>';
     $prev = 0;
     foreach ($show as $n) {
         if ($n - $prev > 1) $out .= '<span class="pg-gap" aria-hidden="true">…</span>';
-        $out .= $n === $cur ? '<span class="pg-link is-current" aria-current="page">' . $n . '</span>' : $link($n, (string)$n, 'Page ' . $n);
+        $out .= $n === $cur ? '<span class="pg-link is-current" aria-current="page">' . $n . '</span>' : $link($n, (string)$n, t('Page {n}', ['n' => $n]));
         $prev = $n;
     }
-    $out .= $cur < $last ? $link($cur + 1, '›', 'Next page', ' pg-step', 'next') : '<span class="pg-link pg-step is-off" aria-hidden="true">›</span>';
+    $out .= $cur < $last ? $link($cur + 1, '›', t('Next page'), ' pg-step', 'next') : '<span class="pg-link pg-step is-off" aria-hidden="true">›</span>';
     return $out . '</div></nav>';
 }
 function link_or_text(?string $href, ?string $text): string {
@@ -447,7 +508,7 @@ function artist_credit_links(int $id, string $name, array $members = [], ?string
     }
     $href = artist_href($id > 0 ? $id : null, $name);
     if ($href !== null) {
-        $html .= ' <a class="combo-link" href="' . e($href) . '" title="Page of the credited artist “' . e($name) . '”" aria-label="Page of the credited artist ' . e($name) . '">⧉</a>';
+        $html .= ' <a class="combo-link" href="' . e($href) . '" title="' . e(t('Page of the credited artist “{name}”', ['name' => $name])) . '" aria-label="' . e(t('Page of the credited artist “{name}”', ['name' => $name])) . '">⧉</a>';
     }
     return $html;
 }
@@ -457,7 +518,7 @@ function day_cell_attrs(array $cell): string {
     $attrs = ' data-tip="' . e($cell['label']) . '" data-n="' . (int)$cell['n'] . '"';
     if (!empty($cell['ms'])) {
         $m = $cell['ms'];
-        $attrs .= ' data-tip-milestone="' . e(number_format($m['n'])) . '" data-tip-extra="' . e($m['artist'] . ' — ' . $m['track']) . '"';
+        $attrs .= ' data-tip-milestone="' . e(num($m['n'])) . '" data-tip-extra="' . e($m['artist'] . ' — ' . $m['track']) . '"';
         if (!empty($m['art'])) {
             $attrs .= ' data-tip-art="' . e($m['art']) . '"';
         }
@@ -500,13 +561,13 @@ function mb_fuzzy_field(string $field, string $text): string
  */
 function played_date(int $ts): string {
     $short = date('Y', $ts) === date('Y') ? date('m-d', $ts) : date('Y-m-d', $ts);
-    return '<span class="played-date" title="' . e(play_moment($ts)) . '"><span class="date-full">' . e(date('M j, Y', $ts))
+    return '<span class="played-date" title="' . e(play_moment($ts)) . '"><span class="date-full">' . e(ldate('M j, Y', $ts))
         . '</span><span class="date-short">' . e($short) . '</span></span>';
 }
 
 /** The date and time of a play, for tooltips: "Dec 13, 2026 · 21:35". */
 function play_moment(int $ts): string {
-    return date('M j, Y', $ts) . ' · ' . date('H:i', $ts);
+    return ldate('M j, Y', $ts) . ' · ' . date('H:i', $ts);
 }
 
 /**
@@ -523,13 +584,14 @@ function rank_badge(string $kind, ?int $rank): string {
     if ($rank === null) return '';
     $page = intdiv($rank - 1, 100) + 1;
     $href = purl('/' . $kind . 's') . ($page > 1 ? '?page=' . $page : '');
-    return ' <a class="entity-rank" href="' . e($href) . '" title="' . e('#' . number_format($rank) . ' of ' . your('your') . ' most played ' . $kind . 's') . '">#' . number_format($rank) . '</a>';
+    $title = your_t(['artist' => '#{rank} of your most played artists', 'release' => '#{rank} of your most played releases', 'track' => '#{rank} of your most played tracks'][$kind] ?? '#{rank} of your most played tracks', ['rank' => num($rank)]);
+    return ' <a class="entity-rank" href="' . e($href) . '" title="' . e($title) . '">#' . num($rank) . '</a>';
 }
 
 /** The same rank as a line of its own under the plays ("Rank: #4,334"): shown on phones instead of the badge in the title. */
 function rank_line(string $kind, ?int $rank): string {
     if ($rank === null) return '';
-    return '<p class="muted rank-line">Rank:' . rank_badge($kind, $rank) . '</p>';
+    return '<p class="muted rank-line">' . e(t('Rank:')) . rank_badge($kind, $rank) . '</p>';
 }
 
 /** A MusicBrainz date as far as it is known: "May 12, 1997", "May 1997" or "1997" (null when it is not a date). */
@@ -537,25 +599,26 @@ function mb_date_text(?string $date): ?string {
     if ($date === null || !preg_match('/^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/', trim($date), $m)) return null;
     if (empty($m[2])) return $m[1];
     $ts = mktime(12, 0, 0, (int)$m[2], empty($m[3]) ? 1 : (int)$m[3], (int)$m[1]);
-    return date(empty($m[3]) ? 'F Y' : 'M j, Y', $ts);
+    return ldate(empty($m[3]) ? 'F Y' : 'M j, Y', $ts);
 }
 
 /** " · first heard Mar 3, 2014" after a play count, the date linking to that day. */
 function first_heard(?int $ts): string {
     if ($ts === null) return '';
-    return ' · first heard <a class="first-heard" href="' . e(purl('/' . date('Y-m-d', $ts) . '.html')) . '">' . e(date('M j, Y', $ts)) . '</a>';
+    $link = '<a class="first-heard" href="' . e(purl('/' . date('Y-m-d', $ts) . '.html')) . '">' . e(ldate('M j, Y', $ts)) . '</a>';
+    return ' · ' . str_replace('{date}', $link, e(t('first heard {date}')));
 }
 
 /** Header of a plays column: the word on wide screens, a music-note icon on phones (narrower, so names keep more room). */
 function plays_head(): string {
-    return '<span class="plays-head-text">PLAYS</span><span class="plays-head-icon" title="Plays" aria-label="Plays">'
+    return '<span class="plays-head-text">' . e(t('PLAYS')) . '</span><span class="plays-head-icon" title="' . e(t('Plays')) . '" aria-label="' . e(t('Plays')) . '">'
         . '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 12V3.5l7-1.5v8.5"/><circle cx="4" cy="12" r="2"/><circle cx="11" cy="10.5" r="2"/></svg></span>';
 }
 
 /** A play count with a bar scaled to $max (the most played row of the table = full width). */
 function plays_bar(int $plays, int $max): string {
     $pct = $max > 0 ? round(min(1, $plays / $max) * 100, 2) : 0;
-    return '<span class="plays-bar"><span class="plays-fill" style="width:' . $pct . '%"></span></span><span class="plays-num">' . number_format($plays) . '</span>';
+    return '<span class="plays-bar"><span class="plays-fill" style="width:' . $pct . '%"></span></span><span class="plays-num">' . num($plays) . '</span>';
 }
 
 /** The largest 'plays' value over one or more lists of rows. */
@@ -592,17 +655,17 @@ function release_mb_link(?string $mbid): string {
 /** The MusicBrainz icon linking to an artist MBID ('' without one), followed by a space: it goes before the name. */
 function artist_mb_anchor(?string $mbid): string {
     if ($mbid === null || $mbid === '') return '';
-    return '<a href="https://musicbrainz.org/artist/' . e($mbid) . '" target="_blank" rel="noopener noreferrer" class="mb-link" aria-label="View in MusicBrainz" data-tip="View in MusicBrainz">' . icon('musicbrainz') . '</a>';
+    return '<a href="https://musicbrainz.org/artist/' . e($mbid) . '" target="_blank" rel="noopener noreferrer" class="mb-link" aria-label="' . e(t('View in MusicBrainz')) . '" data-tip="' . e(t('View in MusicBrainz')) . '">' . icon('musicbrainz') . '</a>';
 }
 /** The MusicBrainz icon linking to a label MBID ('' without one). */
 function label_mb_anchor(?string $mbid): string {
     if ($mbid === null || $mbid === '') return '';
-    return '<a href="https://musicbrainz.org/label/' . e($mbid) . '" target="_blank" rel="noopener noreferrer" class="mb-link" aria-label="View in MusicBrainz" data-tip="View in MusicBrainz">' . icon('musicbrainz') . '</a>';
+    return '<a href="https://musicbrainz.org/label/' . e($mbid) . '" target="_blank" rel="noopener noreferrer" class="mb-link" aria-label="' . e(t('View in MusicBrainz')) . '" data-tip="' . e(t('View in MusicBrainz')) . '">' . icon('musicbrainz') . '</a>';
 }
 /** The MusicBrainz icon linking to a release MBID ('' without one). */
 function release_mb_anchor(?string $mbid): string {
     if ($mbid === null || $mbid === '') return '';
-    return '<a href="https://musicbrainz.org/release/' . e($mbid) . '" target="_blank" rel="noopener noreferrer" class="mb-link" aria-label="View in MusicBrainz" data-tip="View in MusicBrainz">' . icon('musicbrainz') . '</a>';
+    return '<a href="https://musicbrainz.org/release/' . e($mbid) . '" target="_blank" rel="noopener noreferrer" class="mb-link" aria-label="' . e(t('View in MusicBrainz')) . '" data-tip="' . e(t('View in MusicBrainz')) . '">' . icon('musicbrainz') . '</a>';
 }
 
 /** Start the session again after session_write_close() (to leave a flash message once slow work is done). */
@@ -681,12 +744,12 @@ function fit_chip(string $state, string $text): string {
 function release_candidate_fit(array $c, string $title, array $artists, bool $various, int $tracks): string {
     $same = static fn(string $a, string $b): bool => \App\Services\NameMatcher::same($a, $b);
     $out = [];
-    if ($same((string)$c['title'], $title)) $out[] = fit_chip('ok', 'same title');
-    elseif ($same(release_title_bare((string)$c['title']), release_title_bare($title))) $out[] = fit_chip('maybe', 'same title apart from (…)');
-    else $out[] = fit_chip('bad', 'other title');
+    if ($same((string)$c['title'], $title)) $out[] = fit_chip('ok', t('same title'));
+    elseif ($same(release_title_bare((string)$c['title']), release_title_bare($title))) $out[] = fit_chip('maybe', t('same title apart from (…)'));
+    else $out[] = fit_chip('bad', t('other title'));
     $credit = (string)($c['artist_credit'] ?? '');
     if ($credit !== '') {
-        if ($various) $out[] = $same($credit, 'Various Artists') ? fit_chip('ok', 'Various Artists') : fit_chip('bad', 'not Various Artists');
+        if ($various) $out[] = $same($credit, 'Various Artists') ? fit_chip('ok', t('Various Artists')) : fit_chip('bad', t('not Various Artists'));
         else {
             $key = \App\Services\NameMatcher::normalize($credit);
             $state = 'bad';
@@ -696,14 +759,14 @@ function release_candidate_fit(array $c, string $title, array $artists, bool $va
                 if ($n === $key) { $state = 'ok'; break; }
                 if (str_contains($key, $n) || str_contains($n, $key)) $state = 'maybe';
             }
-            $out[] = fit_chip($state, ['ok' => 'same artist', 'maybe' => 'shares an artist', 'bad' => 'other artist'][$state]);
+            $out[] = fit_chip($state, t(['ok' => 'same artist', 'maybe' => 'shares an artist', 'bad' => 'other artist'][$state]));
         }
     }
     $tc = (int)($c['track_count'] ?? 0);
     if ($tc > 0 && $tracks > 0) {
-        if ($tc === $tracks) $out[] = fit_chip('ok', $tc . ' tracks, as here');
-        elseif ($tc > $tracks) $out[] = fit_chip('maybe', $tc . ' tracks, ' . $tracks . ' played here');
-        else $out[] = fit_chip('bad', 'only ' . $tc . ' tracks, ' . $tracks . ' played here');
+        if ($tc === $tracks) $out[] = fit_chip('ok', tn($tc, '{n} track, as here', '{n} tracks, as here'));
+        elseif ($tc > $tracks) $out[] = fit_chip('maybe', t('{n} tracks, {played} played here', ['n' => num($tc), 'played' => num($tracks)]));
+        else $out[] = fit_chip('bad', tn($tc, 'only {n} track, {played} played here', 'only {n} tracks, {played} played here', ['played' => num($tracks)]));
     }
     return '<span class="candidate-fit">' . implode('', $out) . '</span>';
 }
@@ -715,7 +778,7 @@ function release_candidate_fit(array $c, string $title, array $artists, bool $va
 function artist_candidate_fit(array $c, string $name, array $all): string {
     $same = static fn(array $x): bool => \App\Services\NameMatcher::same((string)$x['name'], $name);
     if (count(array_filter($all, $same)) === count($all)) return '';
-    return '<span class="candidate-fit">' . ($same($c) ? fit_chip('ok', 'same name') : fit_chip('bad', 'other name')) . '</span>';
+    return '<span class="candidate-fit">' . ($same($c) ? fit_chip('ok', t('same name')) : fit_chip('bad', t('other name'))) . '</span>';
 }
 
 /* ---- undo a merge (Settings › Merges, artist / release / track pages) ---- */

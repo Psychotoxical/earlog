@@ -5,23 +5,27 @@
  * ('releases' or 'artists') and $reviewItems (ReviewQueue::items()).
  */
 if (empty($reviewItems)) {
-    echo '      <div class="empty-small">Nothing to review: every ' . ($reviewKind === 'releases' ? 'release' : 'artist') . ' the jobs looked up has its MBID or none was found. New matches to check appear here after a run (reload the page).</div>' . "\n";
+    echo '      <div class="empty-small">' . e($reviewKind === 'releases'
+        ? t('Nothing to review: every release the jobs looked up has its MBID or none was found. New matches to check appear here after a run (reload the page).')
+        : t('Nothing to review: every artist the jobs looked up has its MBID or none was found. New matches to check appear here after a run (reload the page).')) . '</div>' . "\n";
     return;
 }
 $total = count($reviewItems);
-$what = $reviewKind === 'releases' ? ($total === 1 ? 'release' : 'releases') : ($total === 1 ? 'artist' : 'artists');
+$summary = $reviewKind === 'releases'
+    ? tn($total, '{n} release with several MusicBrainz matches', '{n} releases with several MusicBrainz matches')
+    : tn($total, '{n} artist with several MusicBrainz matches', '{n} artists with several MusicBrainz matches');
 ?>
       <div class="review-start">
-        <a class="button primary small" href="/review/<?= e($reviewKind) ?>">Start reviewing</a>
-        <span class="muted small-text">Opens them one after the other, most played first: pick a match, “None of these” or Skip, and the next one opens.</span>
+        <a class="button primary small" href="/review/<?= e($reviewKind) ?>"><?= e(t('Start reviewing')) ?></a>
+        <span class="muted small-text"><?= e(t('Opens them one after the other, most played first: pick a match, “None of these” or Skip, and the next one opens.')) ?></span>
       </div>
       <details class="job-details" open>
-        <summary><?= number_format($total) ?> <?= $what ?> with several MusicBrainz matches</summary>
+        <summary><?= e($summary) ?></summary>
         <ul class="job-list review-list">
           <?php foreach ($reviewItems as $it): ?>
           <li>
             <a href="<?= e($it['href'] . '?review=' . $reviewKind) ?>"><?= e($reviewKind === 'releases' && $it['artist_name'] !== '' ? $it['artist_name'] . ' - ' . $it['name'] : $it['name']) ?></a>
-            <span class="muted"> · <?= number_format($it['plays']) ?> <?= $it['plays'] === 1 ? 'play' : 'plays' ?> · <?= number_format($it['matches']) ?> <?= $it['matches'] === 1 ? 'match' : 'matches' ?><?= $it['skipped'] ? ' · skipped' : '' ?></span>
+            <span class="muted"> · <?= e(tn((int)$it['plays'], '{n} play', '{n} plays')) ?> · <?= e(tn((int)$it['matches'], '{n} match', '{n} matches')) ?><?= $it['skipped'] ? ' · ' . e(t('skipped')) : '' ?></span>
           </li>
           <?php endforeach; ?>
         </ul>

@@ -31,10 +31,10 @@ $gPoints = static function (string $key, float $top) use ($gMonths): string {
 };
 $gLines = [
     // key, axis top, CSS modifier, legend label
-    ['scrobbles', $gAxis['left'], 'scrobbles', 'Listens'],
-    ['artists', $gAxis['right'], 'artists', 'Artists'],
-    ['releases', $gAxis['right'], 'albums', 'Albums'],
-    ['tracks', $gAxis['right'], 'tracks', 'Tracks'],
+    ['scrobbles', $gAxis['left'], 'scrobbles', t('Listens')],
+    ['artists', $gAxis['right'], 'artists', t('Artists')],
+    ['releases', $gAxis['right'], 'albums', t('Albums')],
+    ['tracks', $gAxis['right'], 'tracks', t('Tracks')],
 ];
 // Year labels at the start of January, thinned out to about eight.
 $gYears = [];
@@ -64,8 +64,8 @@ if ($gYear !== null) {
 <section class="panel linechart-panel">
   <div class="panel-heading">
     <div>
-      <h2>Listens, artists, albums and tracks over time</h2>
-      <p>Running totals at the end of each month, since your first listen<?= $gSpan !== null ? ', ' . $gYear . ' highlighted' : '' ?></p>
+      <h2><?= e(t('Listens, artists, albums and tracks over time')) ?></h2>
+      <p><?= e($gSpan !== null ? your_t('Running totals at the end of each month, since your first listen, {year} highlighted', ['year' => $gYear]) : your_t('Running totals at the end of each month, since your first listen')) ?></p>
     </div>
   </div>
   <div class="linechart">
@@ -78,14 +78,14 @@ if ($gYear !== null) {
       <?php if ($gSpan !== null): ?>
       <div class="linechart-period" style="left:<?= round($gSpan[0] / $gCount * 100, 3) ?>%;width:<?= round(($gSpan[1] - $gSpan[0] + 1) / $gCount * 100, 3) ?>%"><span><?= $gYear ?></span></div>
       <?php endif; ?>
-      <svg class="linechart-svg" viewBox="0 0 <?= $gCount ?> 100" preserveAspectRatio="none" role="img" aria-label="<?= e(sprintf('By %s: %s listens, %s artists, %s albums, %s tracks', $gLast['label'], number_format($gLast['scrobbles']), number_format($gLast['artists']), number_format($gLast['releases']), number_format($gLast['tracks']))) ?>">
+      <svg class="linechart-svg" viewBox="0 0 <?= $gCount ?> 100" preserveAspectRatio="none" role="img" aria-label="<?= e(t('By {month}: {listens}, {artists}, {albums}, {tracks}', ['month' => $gLast['label'], 'listens' => tn($gLast['scrobbles'], '{n} listen', '{n} listens'), 'artists' => tn($gLast['artists'], '{n} artist', '{n} artists'), 'albums' => tn($gLast['releases'], '{n} album', '{n} albums'), 'tracks' => tn($gLast['tracks'], '{n} track', '{n} tracks')])) ?>">
         <?php foreach ($gLines as [$gKey, $gTop, $gClass]): ?>
         <polyline class="linechart-line linechart-<?= $gClass ?>" vector-effect="non-scaling-stroke" points="<?= $gPoints($gKey, $gTop) ?>"/>
         <?php endforeach; ?>
       </svg>
       <div class="linechart-bands">
         <?php foreach ($gMonths as $m): ?>
-        <div class="linechart-band" data-tip="<?= e($m['label']) ?>" data-n="<?= (int)$m['scrobbles'] ?>" data-tip-extra="<?= e(number_format($m['artists']) . ' artists · ' . number_format($m['releases']) . ' albums · ' . number_format($m['tracks']) . ' tracks') ?>"></div>
+        <div class="linechart-band" data-tip="<?= e($m['label']) ?>" data-n="<?= (int)$m['scrobbles'] ?>" data-tip-extra="<?= e(tn($m['artists'], '{n} artist', '{n} artists') . ' · ' . tn($m['releases'], '{n} album', '{n} albums') . ' · ' . tn($m['tracks'], '{n} track', '{n} tracks')) ?>"></div>
         <?php endforeach; ?>
       </div>
       <?php $gNth = 0; foreach ($gYears as $i => $y): ?>

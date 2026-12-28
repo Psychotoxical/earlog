@@ -2716,13 +2716,13 @@ function release_metadata_line(?array $job): string {
     $error = trim((string)($job['last_error'] ?? ''));
     $attempts = (int)$job['attempts'];
     if ($job['status'] === 'failed') {
-        return '<p class="meta-status is-error">Details and cover could not be fetched from MusicBrainz (5 attempts): ' . e($error !== '' ? $error : 'unknown error') . '. Use Refresh to try again.</p>';
+        return '<p class="meta-status is-error">' . e(t('Details and cover could not be fetched from MusicBrainz (5 attempts): {error}. Use Refresh to try again.', ['error' => $error !== '' ? $error : t('unknown error')])) . '</p>';
     }
     if ($attempts > 0 && (int)$job['available_at'] > time()) {
-        return '<p class="meta-status is-warn">Fetching details and cover failed (attempt ' . $attempts . '/5): ' . e($error !== '' ? $error : 'unknown error')
-            . '. It is tried again after ' . e(date('H:i', (int)$job['available_at'])) . ', or now with Refresh.</p>';
+        return '<p class="meta-status is-warn">' . e(t('Fetching details and cover failed (attempt {n}/5): {error}. It is tried again after {time}, or now with Refresh.',
+            ['n' => $attempts, 'error' => $error !== '' ? $error : t('unknown error'), 'time' => date('H:i', (int)$job['available_at'])])) . '</p>';
     }
-    return '<p class="meta-status is-busy"><span class="meta-spinner" aria-hidden="true"></span>Fetching details and cover from MusicBrainz… The page updates when they arrive.</p>';
+    return '<p class="meta-status is-busy"><span class="meta-spinner" aria-hidden="true"></span>' . e(t('Fetching details and cover from MusicBrainz… The page updates when they arrive.')) . '</p>';
 }
 /**
  * The release with this MusicBrainz MBID, for assigning tracks to it: the one already known, else a new release read from

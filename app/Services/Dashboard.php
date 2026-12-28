@@ -21,6 +21,12 @@ final class Dashboard
         'this-year' => 'This year', 'last-year' => 'Last year', 'all' => 'All time', 'custom' => 'Custom range…',
     ];
 
+    /** PERIODS in the language of the page. @return array<string,string> */
+    public static function periods(): array
+    {
+        return array_map(static fn(string $label): string => \App\I18n::text($label), self::PERIODS);
+    }
+
     /**
      * A period key (see PERIODS) as a [from, to) range. Custom ranges take two Y-m-d dates, both included (swapped when reversed);
      * an unknown key or a bad date gives $fallback.
@@ -37,15 +43,17 @@ final class Dashboard
         $monday = $today->modify('-' . ((int)$today->format('N') - 1) . ' days');
         $month = $today->modify('first day of this month');
         $year = new DateTimeImmutable($today->format('Y') . '-01-01');
+        $d = static fn(DateTimeImmutable $x, string $f): string => \App\I18n::date($f, $x->getTimestamp());
+        $week = static fn(DateTimeImmutable $x): string => \App\I18n::text('Week of {date}', ['date' => $d($x, 'M j')]);
         switch ($key) {
-            case 'this-week':  [$s, $e] = [$monday, $monday->modify('+7 days')]; $label = 'Week of ' . $s->format('M j'); break;
-            case 'last-week':  [$s, $e] = [$monday->modify('-7 days'), $monday]; $label = 'Week of ' . $s->format('M j'); break;
-            case 'this-month': [$s, $e] = [$month, $month->modify('+1 month')]; $label = $s->format('F Y'); break;
-            case 'last-month': [$s, $e] = [$month->modify('-1 month'), $month]; $label = $s->format('F Y'); break;
+            case 'this-week':  [$s, $e] = [$monday, $monday->modify('+7 days')]; $label = $week($s); break;
+            case 'last-week':  [$s, $e] = [$monday->modify('-7 days'), $monday]; $label = $week($s); break;
+            case 'this-month': [$s, $e] = [$month, $month->modify('+1 month')]; $label = $d($s, 'F Y'); break;
+            case 'last-month': [$s, $e] = [$month->modify('-1 month'), $month]; $label = $d($s, 'F Y'); break;
             case 'this-year':  [$s, $e] = [$year, $year->modify('+1 year')]; $label = $s->format('Y'); break;
             case 'last-year':  [$s, $e] = [$year->modify('-1 year'), $year]; $label = $s->format('Y'); break;
             case 'all':
-                return ['key' => 'all', 'from' => 0, 'to' => self::FAR_FUTURE, 'label' => 'All time', 'fromDate' => '', 'toDate' => ''];
+                return ['key' => 'all', 'from' => 0, 'to' => self::FAR_FUTURE, 'label' => \App\I18n::text('All time'), 'fromDate' => '', 'toDate' => ''];
             case 'custom':
                 $a = self::date($fromDate);
                 $b = self::date($toDate);
@@ -57,9 +65,7 @@ final class Dashboard
                 }
                 $s = $a;
                 $e = $b->modify('+1 day');
-                $label = $a->format('Y') === $b->format('Y')
-                    ? $a->format('M j') . ' – ' . $b->format('M j, Y')
-                    : $a->format('M j, Y') . ' – ' . $b->format('M j, Y');
+                $label = ($a->format('Y') === $b->format('Y') ? $d($a, 'M j') : $d($a, 'M j, Y')) . ' – ' . $d($b, 'M j, Y');
                 break;
             default:
                 return self::period($fallback);
@@ -223,9 +229,9 @@ final class Dashboard
                         $reached[] = $milestoneByDay[$key];
                     }
                     if ($cursor->format('j') === '1') {
-                        $monthLabels[] = ['col' => $week, 'text' => $cursor->format('M')];
+                        $monthLabels[] = ['col' => $week, 'text' => \App\I18n::date('M', $cursor->getTimestamp())];
                     }
-                    $cells[] = ['date' => $key, 'n' => $n, 'shade' => Overviews::shade($n, $thresholds), 'label' => $cursor->format('D, M j, Y'), 'ms' => $milestoneByDay[$key] ?? null];
+                    $cells[] = ['date' => $key, 'n' => $n, 'shade' => Overviews::shade($n, $thresholds), 'label' => \App\I18n::date('D, M j, Y', $cursor->getTimestamp()), 'ms' => $milestoneByDay[$key] ?? null];
                 }
                 $cursor = $cursor->modify('+1 day');
             }
@@ -310,7 +316,7 @@ final class Dashboard
             'longestTo' => $longestEnd,
             'avg' => $spanDays > 0 ? $total / $spanDays : 0.0, 'busiest' => $busiest,
             'next' => $next, 'remaining' => $next - $total, 'eta' => $eta,
-            'etaDate' => $eta !== null ? $today->modify('+' . $eta . ' days')->format('M j, Y') : null,
+            'etaDate' => $eta !== null ? \App\I18n::date('M j, Y', $today->modify('+' . $eta . ' days')->getTimestamp()) : null,
         ];
     }
 }

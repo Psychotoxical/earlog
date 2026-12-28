@@ -37,7 +37,10 @@ final class ResultCache
         }
         try {
             $dir = \App\Config::storage() . '/cache';
-            $file = $dir . '/' . sha1($uid . '|' . $key) . '.cache';
+            // A page in another language is another entry, made again when its translation file changes (English keeps the key it
+            // always had).
+            $lang = \App\I18n::lang();
+            $file = $dir . '/' . sha1($uid . '|' . $key . ($lang !== 'en' ? '|' . $lang . '@' . \App\I18n::revision() : '')) . '.cache';
             $rev = 'rev' . self::revision();
             // With $maxAge the result is kept up to that many seconds even when new scrobbles or covers arrive; only a change a person
             // makes (the revision) or the age ends it early.

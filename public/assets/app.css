@@ -1573,7 +1573,7 @@ h1 .artist-badges{gap:8px;margin-left:12px}
 .library-grid.is-covers .plays-bar{flex:1;width:auto;height:6px;margin:0}
 .library-grid.is-covers .plays-num{min-width:0}
 .library-grid.is-covers .library-date{margin-top:2px;font-size:11px;text-align:left}
-.library-grid.is-covers .library-date::before{content:"Last played "}
+.library-grid.is-covers .library-date::before{content:var(--t-last-played, "Last played ")}   /* translated: layout.php */
 .library-grid.is-covers .library-row.is-checked{background:none}
 .library-grid.is-covers .library-row.is-checked .library-art{outline:2px solid var(--accent);outline-offset:2px}
 @media (max-width:620px){.library-grid.is-covers{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:16px 12px}.library-grid.is-covers .plays-bar{display:block}}
@@ -1607,7 +1607,7 @@ h1 .artist-badges{gap:8px;margin-left:12px}
 @media (max-width:620px){
     .entity-menu .group-label-mobile{display:block}
 }
-.group-label::after{content:":"}
+.group-label::after{content:var(--t-colon, ":")}
 @media (max-width:620px){
     .entity-menu .group-label::after{content:none}
 }

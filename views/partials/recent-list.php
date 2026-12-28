@@ -4,9 +4,9 @@
 <?php if (!$recent): ?>
   <div class="empty-state">
     <div class="empty-icon">♫</div>
-    <strong>No listens yet</strong>
-    <p>Connect a ListenBrainz-compatible client using your API token in Settings.</p>
-    <a class="button primary" href="/settings">Set up scrobbling</a>
+    <strong><?= e(t('No listens yet')) ?></strong>
+    <p><?= e(t('Connect a ListenBrainz-compatible client using your API token in Settings.')) ?></p>
+    <a class="button primary" href="/settings"><?= e(t('Set up scrobbling')) ?></a>
   </div>
 <?php else: ?>
   <div class="track-list">
@@ -21,7 +21,7 @@
           <strong><?= link_or_text($dHref, (string)$row['track_name']) ?></strong>
           <span><?php $raLast = count($row['artists']) - 1; foreach ($row['artists'] as $k => $ra): ?><?= $k > 0 ? ($k === $raLast ? ' &amp; ' : ', ') : '' ?><?= link_or_text(artist_href($ra['id'] > 0 ? (int)$ra['id'] : null, $ra['name']), (string)$ra['name']) ?><?= artist_badges($ra['id'] > 0 ? (int)$ra['id'] : null) ?><?php endforeach; ?><?= $row['release_name'] ? ' · ' . link_or_text(release_href($dAid, $row['artist_name'], $dRid, $row['release_name']), $row['release_name']) : '' ?></span>
         </div>
-        <time><?= e(date('M j, H:i', (int)$row['listened_at'])) ?></time>
+        <time><?= e(ldate('M j, H:i', (int)$row['listened_at'])) ?></time>
       </div>
     <?php endforeach; ?>
   </div>

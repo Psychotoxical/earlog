@@ -16,9 +16,8 @@ $isLogo = ($artworkKind ?? 'release') === 'label';
 $hasCustom = $isLogo ? !empty($logoUrl) : !empty($customArtwork);
 $hasMbid = preg_match('/^[a-f0-9-]{36}$/', (string)$mbid) === 1;
 $awBase = $isLogo ? '/label/' . (int)$lid . '/logo' : '/release/' . (int)$rid . '/artwork';
-$awWord = $isLogo ? 'logo' : 'artwork';
 
-$sourceLabels = [
+$sourceLabels = array_map('t', [
     'upload' => 'uploaded',
     'url' => 'downloaded from a URL',
     'caa' => 'from the Cover Art Archive',
@@ -26,16 +25,17 @@ $sourceLabels = [
     'deezer' => 'from Deezer',
     'wikidata' => 'from Wikidata',
     'musicbrainz' => 'from the MusicBrainz logo link',
-];
+]);
+$awSave = $isLogo ? t('Save logo') : t('Save artwork');
 ?>
 <dialog id="artworkModal" class="artwork-modal<?= $isLogo ? ' is-logo' : '' ?>" data-base="<?= e($awBase) ?>" data-csrf="<?= e(csrf_token()) ?>" data-has-custom="<?= $hasCustom ? '1' : '0' ?>"
-        data-max-side="<?= $isLogo ? \App\Services\LabelLogos::MAX_SIDE : 1500 ?>" data-keep-alpha="<?= $isLogo ? '1' : '0' ?>" data-word="<?= e($awWord) ?>"
-        data-searching="<?= e($isLogo ? 'Looking on MusicBrainz and Wikidata…' : 'Searching the Cover Art Archive, iTunes and Deezer…') ?>"
-        data-remove-confirm="<?= e($isLogo ? 'Remove this logo? The label page shows the cover of its most played release instead, and the Label logos job will not bring a logo back.' : 'Remove the artwork you added? The MusicBrainz cover (if there is one) will show again.') ?>">
+        data-max-side="<?= $isLogo ? \App\Services\LabelLogos::MAX_SIDE : 1500 ?>" data-keep-alpha="<?= $isLogo ? '1' : '0' ?>" data-save="<?= e($awSave) ?>"
+        data-searching="<?= e($isLogo ? t('Looking on MusicBrainz and Wikidata…') : t('Searching the Cover Art Archive, iTunes and Deezer…')) ?>"
+        data-remove-confirm="<?= e($isLogo ? t('Remove this logo? The label page shows the cover of its most played release instead, and the Label logos job will not bring a logo back.') : t('Remove the artwork you added? The MusicBrainz cover (if there is one) will show again.')) ?>">
     <div class="artwork-form">
         <div class="artwork-header">
-            <h2 class="artwork-title">Add / Edit <?= e($awWord) ?></h2>
-            <button type="button" class="button subtle small" data-artwork-close>Close</button>
+            <h2 class="artwork-title"><?= e($isLogo ? t('Add / Edit logo') : t('Add / Edit artwork')) ?></h2>
+            <button type="button" class="button subtle small" data-artwork-close><?= e(t('Close')) ?></button>
         </div>
         <p class="muted small-text"><?= e($name) ?><?= ($artist ?? '') !== '' ? ' — ' . e($artist) : '' ?></p>
 
@@ -49,15 +49,16 @@ $sourceLabels = [
                 <?php endif; ?>
             </div>
             <div class="artwork-current-text">
-                <strong>Current logo</strong>
+                <strong><?= e(t('Current logo')) ?></strong>
                 <?php if (!empty($logoUrl)): ?>
-                    <span class="muted small-text"><?= e(ucfirst($sourceLabels[$logoSource ?? ''] ?? 'added')) ?>. It is shared with every account.</span>
+                    <?php $awSource = $sourceLabels[$logoSource ?? ''] ?? t('added'); ?>
+                    <span class="muted small-text"><?= e(t('{source}. It is shared with every account.', ['source' => \App\I18n::lang() === 'en' ? ucfirst($awSource) : $awSource])) ?></span>
                     <div class="artwork-current-actions">
-                        <button type="button" class="button subtle small" data-artwork-invert aria-pressed="false" data-tip="Shows the negative (white on black becomes black on white) of the image you are about to save, or else of the current logo. Save logo keeps it">Invert colours</button>
-                        <button type="button" class="button subtle small" data-artwork-remove>Remove logo</button>
+                        <button type="button" class="button subtle small" data-artwork-invert aria-pressed="false" data-tip="<?= e(t('Shows the negative (white on black becomes black on white) of the image you are about to save, or else of the current logo. Save logo keeps it')) ?>"><?= e(t('Invert colours')) ?></button>
+                        <button type="button" class="button subtle small" data-artwork-remove><?= e(t('Remove logo')) ?></button>
                     </div>
                 <?php else: ?>
-                    <span class="muted small-text">This label has no logo yet. Pick one below: it is shared with every account, and the Label logos job never replaces it.</span>
+                    <span class="muted small-text"><?= e(t('This label has no logo yet. Pick one below: it is shared with every account, and the Label logos job never replaces it.')) ?></span>
                 <?php endif; ?>
             </div>
         </section>
@@ -71,55 +72,52 @@ $sourceLabels = [
                 <?php endif; ?>
             </div>
             <div class="artwork-current-text">
-                <strong>Current artwork</strong>
+                <strong><?= e(t('Current artwork')) ?></strong>
                 <?php if ($hasCustom): ?>
-                    <span class="muted small-text">
-                        Added by hand (<?= e($sourceLabels[$customArtwork['source']] ?? 'custom') ?>),
-                        <?= (int)$customArtwork['width'] ?> × <?= (int)$customArtwork['height'] ?> px,
-                        <?= e(number_format(((int)$customArtwork['bytes']) / 1024, 0)) ?> KB.
-                        It is shared with every account and replaces the MusicBrainz cover.
-                    </span>
+                    <span class="muted small-text"><?= e(t('Added by hand ({source}), {width} × {height} px, {kb} KB. It is shared with every account and replaces the MusicBrainz cover.', [
+                        'source' => $sourceLabels[$customArtwork['source']] ?? t('custom'), 'width' => (int)$customArtwork['width'], 'height' => (int)$customArtwork['height'],
+                        'kb' => num(round(((int)$customArtwork['bytes']) / 1024))])) ?></span>
                     <div class="artwork-current-actions">
-                        <button type="button" class="button subtle small" data-artwork-remove>Remove custom artwork</button>
-                        <a class="button subtle small" href="/artwork/release/<?= (int)$rid ?>/full?download=1">Download</a>
+                        <button type="button" class="button subtle small" data-artwork-remove><?= e(t('Remove custom artwork')) ?></button>
+                        <a class="button subtle small" href="/artwork/release/<?= (int)$rid ?>/full?download=1"><?= e(t('Download')) ?></a>
                     </div>
                 <?php elseif (!empty($artwork_url)): ?>
-                    <span class="muted small-text">Fetched automatically (MusicBrainz / Cover Art Archive). Saving new artwork replaces it for everyone.</span>
+                    <span class="muted small-text"><?= e(t('Fetched automatically (MusicBrainz / Cover Art Archive). Saving new artwork replaces it for everyone.')) ?></span>
                 <?php else: ?>
-                    <span class="muted small-text">There is no artwork for this release yet.</span>
+                    <span class="muted small-text"><?= e(t('There is no artwork for this release yet.')) ?></span>
                 <?php endif; ?>
             </div>
         </section>
         <?php endif; ?>
 
         <section class="artwork-section">
-            <h3>Upload an image</h3>
-            <div class="artwork-dropzone" tabindex="0" role="button" aria-label="Drop an image here, or press Enter to browse">
-                <p>Drag and drop an image here, paste one with Ctrl+V, or</p>
-                <button type="button" class="button subtle small" data-artwork-browse>Browse your computer…</button>
-                <p class="muted"><?= $isLogo ? 'Large images are resized in your browser to at most 600 × 600 px (never cropped), transparency kept.' : 'Large images are resized in your browser to at most 1500 × 1500 px (never cropped).' ?></p>
+            <h3><?= e(t('Upload an image')) ?></h3>
+            <div class="artwork-dropzone" tabindex="0" role="button" aria-label="<?= e(t('Drop an image here, or press Enter to browse')) ?>">
+                <p><?= e(t('Drag and drop an image here, paste one with Ctrl+V, or')) ?></p>
+                <button type="button" class="button subtle small" data-artwork-browse><?= e(t('Browse your computer…')) ?></button>
+                <p class="muted"><?= e($isLogo ? t('Large images are resized in your browser to at most 600 × 600 px (never cropped), transparency kept.') : t('Large images are resized in your browser to at most 1500 × 1500 px (never cropped).')) ?></p>
                 <input class="artwork-file-input" type="file" accept="image/*" hidden>
             </div>
         </section>
 
         <section class="artwork-section">
-            <h3>Or use an image from the web</h3>
+            <h3><?= e(t('Or use an image from the web')) ?></h3>
             <div class="artwork-url">
-                <input class="artwork-url-input" type="url" placeholder="https://example.com/<?= $isLogo ? 'logo.png' : 'cover.jpg' ?>" autocomplete="off" aria-label="Image URL">
-                <button type="button" class="button subtle small" data-artwork-use-url>Use this URL</button>
+                <input class="artwork-url-input" type="url" placeholder="https://example.com/<?= $isLogo ? 'logo.png' : 'cover.jpg' ?>" autocomplete="off" aria-label="<?= e(t('Image URL')) ?>">
+                <button type="button" class="button subtle small" data-artwork-use-url><?= e(t('Use this URL')) ?></button>
             </div>
-            <p class="muted small-text">From a URL, the server downloads and resizes the image (it is not resized in your browser).</p>
+            <p class="muted small-text"><?= e(t('From a URL, the server downloads and resizes the image (it is not resized in your browser).')) ?></p>
         </section>
 
         <section class="artwork-section artwork-suggestions">
-            <h3>Suggestions</h3>
-            <div class="artwork-suggestions-body muted small-text">Open this window to search for <?= e($awWord) ?>.</div>
+            <h3><?= e(t('Suggestions')) ?></h3>
+            <div class="artwork-suggestions-body muted small-text"><?= e($isLogo ? t('Open this window to search for logo.') : t('Open this window to search for artwork.')) ?></div>
         </section>
 
         <section class="artwork-section artwork-preview" hidden>
-            <h3>Preview</h3>
+            <h3><?= e(t('Preview')) ?></h3>
             <div class="artwork-preview-body">
-                <img class="artwork-preview-image" alt="Preview of the selected artwork" referrerpolicy="no-referrer">
+                <img class="artwork-preview-image" alt="<?= e(t('Preview of the selected artwork')) ?>" referrerpolicy="no-referrer">
                 <div class="artwork-preview-info"></div>
             </div>
         </section>
@@ -128,19 +126,18 @@ $sourceLabels = [
 
         <?php if ($hasCustom && !$isLogo): ?>
             <p class="artwork-musicbrainz">
-                Want everyone to benefit? MusicBrainz cover art can only be uploaded from your MusicBrainz account:
-                download the image above, then
+                <?= e(t('Want everyone to benefit? MusicBrainz cover art can only be uploaded from your MusicBrainz account: download the image above, then')) ?>
                 <?php if ($hasMbid): ?>
-                    <a href="https://musicbrainz.org/release/<?= e($mbid) ?>/add-cover-art" target="_blank" rel="noopener noreferrer">open the MusicBrainz upload page for this release</a>.
+                    <a href="https://musicbrainz.org/release/<?= e($mbid) ?>/add-cover-art" target="_blank" rel="noopener noreferrer"><?= e(t('open the MusicBrainz upload page for this release')) ?></a>.
                 <?php else: ?>
-                    link this release to a MusicBrainz release first (see "Refresh" and "Edit MBID"), then use that release's "Add cover art" page.
+                    <?= e(t('link this release to a MusicBrainz release first (see "Refresh" and "Edit MBID"), then use that release\'s "Add cover art" page.')) ?>
                 <?php endif; ?>
             </p>
         <?php endif; ?>
 
         <div class="artwork-actions">
-            <button type="button" class="button primary" data-artwork-save disabled>Save <?= e($awWord) ?></button>
-            <button type="button" class="button subtle" data-artwork-close>Cancel</button>
+            <button type="button" class="button primary" data-artwork-save disabled><?= e($awSave) ?></button>
+            <button type="button" class="button subtle" data-artwork-close><?= e(t('Cancel')) ?></button>
         </div>
     </div>
 </dialog>
@@ -156,7 +153,7 @@ $sourceLabels = [
     // A release cover (JPEG, 1500 px) or a label logo (PNG with its transparency, 600 px): see the data attributes.
     const MAX_SIDE = Number(dialog.dataset.maxSide) || 1500;
     const keepAlpha = dialog.dataset.keepAlpha === '1';
-    const word = dialog.dataset.word || 'artwork';
+    const saveText = dialog.dataset.save || 'Save';
     const csrf = dialog.dataset.csrf;
     const hasCustom = dialog.dataset.hasCustom === '1';
     const base = dialog.dataset.base;
@@ -214,7 +211,7 @@ $sourceLabels = [
     function setBusy(on) {
         busy = on;
         updateSave();
-        saveButton.textContent = on ? 'Working…' : 'Save ' + word;
+        saveButton.textContent = on ? earlogT('Working…') : saveText;
         if (removeButton) {
             removeButton.disabled = on;
         }
@@ -222,10 +219,10 @@ $sourceLabels = [
 
     function formatBytes(bytes) {
         if (bytes >= 1048576) {
-            return (bytes / 1048576).toFixed(1) + ' MB';
+            return earlogT('{n} MB', { n: earlogNum(bytes / 1048576, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) });
         }
 
-        return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+        return earlogT('{n} KB', { n: Math.max(1, Math.round(bytes / 1024)) });
     }
 
     function releasePreviewUrl() {
@@ -248,7 +245,7 @@ $sourceLabels = [
         });
         if (hasCustom) {
             const note = document.createElement('div');
-            note.textContent = keepAlpha ? 'This replaces the current logo.' : 'This replaces the current custom artwork.';
+            note.textContent = keepAlpha ? earlogT('This replaces the current logo.') : earlogT('This replaces the current custom artwork.');
             previewInfo.appendChild(note);
         }
 
@@ -300,7 +297,7 @@ $sourceLabels = [
         clearSelection();
 
         if (!file || !/^image\//.test(file.type)) {
-            showError('That file is not an image.');
+            showError(earlogT('That file is not an image.'));
             return;
         }
 
@@ -333,7 +330,7 @@ $sourceLabels = [
 
                 blob = await new Promise((resolve) => canvas.toBlob(resolve, keepAlpha ? 'image/png' : 'image/jpeg', 0.92));
                 if (!blob) {
-                    throw new Error('The browser could not resize this image.');
+                    throw new Error(earlogT('The browser could not resize this image.'));
                 }
                 filename = keepAlpha ? 'logo.png' : 'cover.jpg';
                 resized = true;
@@ -348,12 +345,12 @@ $sourceLabels = [
 
             const lines = [width + ' × ' + height + ' px, ' + formatBytes(blob.size)];
             if (resized) {
-                lines.push('Resized in your browser from ' + originalWidth + ' × ' + originalHeight + ' px (' + formatBytes(file.size) + ').');
+                lines.push(earlogT('Resized in your browser from {width} × {height} px ({size}).', { width: originalWidth, height: originalHeight, size: formatBytes(file.size) }));
             }
-            lines.push(keepAlpha ? 'The server stores it as a PNG (at most ' + MAX_SIDE + ' px), transparency kept.' : 'The server stores it as a JPEG (at most ' + MAX_SIDE + ' px) and makes a small thumbnail.');
+            lines.push(keepAlpha ? earlogT('The server stores it as a PNG (at most {max} px), transparency kept.', { max: MAX_SIDE }) : earlogT('The server stores it as a JPEG (at most {max} px) and makes a small thumbnail.', { max: MAX_SIDE }));
             showPreview(previewObjectUrl, lines);
         } catch (error) {
-            showError('This browser could not read that image. Try a JPEG, PNG or WebP file. (' + error.message + ')');
+            showError(earlogT('This browser could not read that image. Try a JPEG, PNG or WebP file. ({error})', { error: error.message }));
         }
     }
 
@@ -364,7 +361,7 @@ $sourceLabels = [
         clearSelection();
 
         if (!/^https?:\/\//i.test(url)) {
-            showError('Enter a full web address starting with http:// or https://');
+            showError(earlogT('Enter a full web address starting with http:// or https://'));
             return;
         }
 
@@ -381,12 +378,12 @@ $sourceLabels = [
         if (label) {
             lines.push(label);
         }
-        lines.push('From ' + host + '. The server will download it and resize it to at most ' + MAX_SIDE + ' × ' + MAX_SIDE + ' px.');
+        lines.push(earlogT('From {host}. The server will download it and resize it to at most {max} × {max} px.', { host: host, max: MAX_SIDE }));
         showPreview(thumb || url, lines);
 
         previewImage.onerror = () => {
             const note = document.createElement('div');
-            note.textContent = 'No preview available (the site may block previews). The server can still try to download it.';
+            note.textContent = earlogT('No preview available (the site may block previews). The server can still try to download it.');
             previewInfo.appendChild(note);
             previewImage.onerror = null;
         };
@@ -452,13 +449,13 @@ $sourceLabels = [
 
         if (!suggestionsBody.children.length) {
             suggestionsBody.classList.add('muted', 'small-text');
-            suggestionsBody.textContent = 'No suggestions found. You can still upload an image or paste a URL.';
+            suggestionsBody.textContent = earlogT('No suggestions found. You can still upload an image or paste a URL.');
         }
     }
 
     async function loadSuggestions() {
         suggestionsLoaded = true;
-        suggestionsBody.textContent = dialog.dataset.searching || 'Searching…';
+        suggestionsBody.textContent = dialog.dataset.searching || earlogT('Searching…');
 
         try {
             const response = await fetch(base + '/suggestions', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
@@ -470,12 +467,12 @@ $sourceLabels = [
                 data = null;
             }
             if (!response.ok || !data || data.ok !== true) {
-                throw new Error('HTTP ' + response.status + ': ' + ((data && data.error) || text.replace(/\s+/g, ' ').trim().slice(0, 200) || 'empty response'));
+                throw new Error('HTTP ' + response.status + ': ' + ((data && data.error) || text.replace(/\s+/g, ' ').trim().slice(0, 200) || earlogT('empty response')));
             }
             renderSuggestions(data);
         } catch (error) {
             suggestionsLoaded = false;   // allow another attempt the next time the window opens
-            suggestionsBody.textContent = 'Suggestions could not be loaded: ' + error.message;
+            suggestionsBody.textContent = earlogT('Suggestions could not be loaded: {error}', { error: error.message });
         }
     }
 
@@ -536,7 +533,7 @@ $sourceLabels = [
                 data = null;
             }
             if (!response.ok || !data || data.ok !== true) {
-                const detail = (data && data.error) || text.replace(/\s+/g, ' ').trim().slice(0, 200) || 'empty response';
+                const detail = (data && data.error) || text.replace(/\s+/g, ' ').trim().slice(0, 200) || earlogT('empty response');
                 // Some image hosts (Deezer's, for one) refuse downloads from servers but serve the browser that shows the
                 // preview: the browser then fetches the picked image itself and sends it as an upload.
                 if (selection.kind === 'url' && response.status === 422 && await uploadFromBrowser(selection.url)) {
@@ -547,7 +544,7 @@ $sourceLabels = [
 
             window.location.reload();
         } catch (error) {
-            showError(error.name === 'AbortError' ? 'The request took too long and was cancelled.' : error.message);
+            showError(error.name === 'AbortError' ? earlogT('The request took too long and was cancelled.') : error.message);
             setBusy(false);
         } finally {
             clearTimeout(timeout);
@@ -570,7 +567,7 @@ $sourceLabels = [
                 data = null;
             }
             if (!response.ok || !data || data.ok !== true) {
-                throw new Error('HTTP ' + response.status + ': ' + ((data && data.error) || text.replace(/\s+/g, ' ').trim().slice(0, 200) || 'empty response'));
+                throw new Error('HTTP ' + response.status + ': ' + ((data && data.error) || text.replace(/\s+/g, ' ').trim().slice(0, 200) || earlogT('empty response')));
             }
             window.location.reload();
         } catch (error) {
@@ -628,7 +625,7 @@ $sourceLabels = [
                 data = null;
             }
             if (!response.ok || !data || data.ok !== true) {
-                throw new Error('HTTP ' + response.status + ': ' + ((data && data.error) || text.replace(/\s+/g, ' ').trim().slice(0, 200) || 'empty response'));
+                throw new Error('HTTP ' + response.status + ': ' + ((data && data.error) || text.replace(/\s+/g, ' ').trim().slice(0, 200) || earlogT('empty response')));
             }
 
             window.location.reload();

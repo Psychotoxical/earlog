@@ -6,10 +6,10 @@ document.addEventListener('click', async (event) => {
     try {
       await navigator.clipboard.writeText(target.textContent.trim());
       const old = button.textContent;
-      button.textContent = 'Copied';
+      button.textContent = earlogT('Copied');
       setTimeout(() => button.textContent = old, 1400);
     } catch {
-      button.textContent = 'Copy unavailable';
+      button.textContent = earlogT('Copy unavailable');
     }
   }
 });
@@ -118,12 +118,11 @@ document.querySelectorAll('[data-delete-form]').forEach((form) => {
   const fab = form.querySelector('[data-delete-selected]');
   const moveFab = form.querySelector('[data-move-listens-open]');
   const count = () => boxes.filter((b) => b.checked).length;
-  const label = (n) => n + (n === 1 ? ' listen' : ' listens');
   const refresh = () => {
     const n = count();
     fab.hidden = n === 0;
-    fab.textContent = 'Delete ' + label(n);
-    if (moveFab) { moveFab.hidden = n === 0; moveFab.textContent = 'Move ' + label(n) + '\u2026'; }
+    fab.textContent = earlogTn(n, 'Delete {n} listen', 'Delete {n} listens');
+    if (moveFab) { moveFab.hidden = n === 0; moveFab.textContent = earlogTn(n, 'Move {n} listen\u2026', 'Move {n} listens\u2026'); }
     if (all) { all.checked = n > 0 && n === boxes.length; all.indeterminate = n > 0 && n < boxes.length; }
     boxes.forEach((b) => b.closest('.library-row').classList.toggle('is-checked', b.checked));
   };
@@ -142,7 +141,7 @@ document.querySelectorAll('[data-delete-form]').forEach((form) => {
   form.addEventListener('submit', (event) => {
     const n = count();
     if (n === 0) { event.preventDefault(); return; }
-    const msg = 'Delete ' + label(n) + '?\n\nThis cannot be undone. Tracks, releases and artists that nothing uses any more are removed with them; everything still in use (other listens, merges, credits, custom artwork) is kept.';
+    const msg = earlogTn(n, 'Delete {n} listen?', 'Delete {n} listens?') + '\n\n' + earlogT('This cannot be undone. Tracks, releases and artists that nothing uses any more are removed with them; everything still in use (other listens, merges, credits, custom artwork) is kept.');
     if (!window.confirm(msg)) event.preventDefault();
   });
   refresh();
@@ -217,8 +216,8 @@ document.querySelectorAll('[data-scroll-end]').forEach((el) => {
     var status = form.querySelector('.import-status');
     if (status) {
       status.querySelector('.import-status-text').textContent = check
-        ? 'Checking the files… Nothing is written. Big imports take a minute or two: keep this page open.'
-        : 'Importing… Big imports take several minutes: keep this page open.';
+        ? earlogT('Checking the files… Nothing is written. Big imports take a minute or two: keep this page open.')
+        : earlogT('Importing… Big imports take several minutes: keep this page open.');
       status.hidden = false;
       var t0 = Date.now(), time = status.querySelector('.import-status-time');
       setInterval(function () {
@@ -238,8 +237,8 @@ document.querySelectorAll('[data-scroll-end]').forEach((el) => {
     if (!status) return;
     var pictures = form.querySelector('input[name="pictures"]');
     status.querySelector('.import-status-text').textContent = pictures && pictures.checked
-      ? 'Exporting your account with its pictures… This takes a minute or two: keep this page open.'
-      : 'Exporting… Big histories take a minute: keep this page open.';
+      ? earlogT('Exporting your account with its pictures… This takes a minute or two: keep this page open.')
+      : earlogT('Exporting… Big histories take a minute: keep this page open.');
     status.hidden = false;
     var t0 = Date.now(), time = status.querySelector('.import-status-time');
     setInterval(function () {
@@ -259,14 +258,14 @@ document.querySelectorAll('[data-scroll-end]').forEach((el) => {
   function build() {
     dlg = document.createElement('dialog');
     dlg.className = 'zoom-modal';
-    dlg.setAttribute('aria-label', 'Picture');
-    dlg.innerHTML = '<button class="zoom-close" type="button" aria-label="Close">\u2715</button><img alt="">'
-      + '<button class="zoom-nav zoom-prev" type="button" aria-label="Previous picture">\u2039</button>'
-      + '<button class="zoom-nav zoom-next" type="button" aria-label="Next picture">\u203a</button>'
+    dlg.setAttribute('aria-label', earlogT('Picture'));
+    dlg.innerHTML = '<button class="zoom-close" type="button" aria-label="' + earlogT('Close') + '">\u2715</button><img alt="">'
+      + '<button class="zoom-nav zoom-prev" type="button" aria-label="' + earlogT('Previous picture') + '">\u2039</button>'
+      + '<button class="zoom-nav zoom-next" type="button" aria-label="' + earlogT('Next picture') + '">\u203a</button>'
       + '<p class="zoom-credit"></p>'
       + '<p class="zoom-count" aria-live="polite"></p>'
       + '<p class="zoom-pick"><button class="button" type="button"></button></p>'
-      + '<p class="zoom-loading" role="status"><span class="zoom-spinner" aria-hidden="true"></span>Loading a larger version\u2026</p>';
+      + '<p class="zoom-loading" role="status"><span class="zoom-spinner" aria-hidden="true"></span>' + earlogT('Loading a larger version\u2026') + '</p>';
     img = dlg.querySelector('img');
     count = dlg.querySelector('.zoom-count');
     credit = dlg.querySelector('.zoom-credit');
@@ -308,7 +307,7 @@ document.querySelectorAll('[data-scroll-end]').forEach((el) => {
     credit.textContent = '';
     var c = set[at] && set[at].credit;
     if (!c || !/^https:\/\/commons\.wikimedia\.org\//.test(c.page || '')) return;
-    credit.append('Photo: ', link(c.page, c.author || 'unknown author'));
+    credit.append(earlogT('Photo:') + ' ', link(c.page, c.author || earlogT('unknown author')));
     if (c.license) { credit.append(' \u00b7 '); credit.append(/^https?:\/\//.test(c.license_url || '') ? link(c.license_url, c.license) : c.license); }
     credit.append(' \u00b7 Wikimedia Commons');
   }
@@ -318,8 +317,8 @@ document.querySelectorAll('[data-scroll-end]').forEach((el) => {
     if (!p) return;
     var mine = !!set[at].mine;
     pickBtn.disabled = mine;
-    pickBtn.textContent = mine ? '\u2713 Your pick' : 'Use this picture';
-    pickBtn.title = mine ? 'Your pages show this picture' : 'Show this picture for this artist on your pages';
+    pickBtn.textContent = mine ? '\u2713 ' + earlogT('Your pick') : earlogT('Use this picture');
+    pickBtn.title = earlogT(mine ? 'Your pages show this picture' : 'Show this picture for this artist on your pages');
   }
   function pick() {
     if (pickBtn.disabled) return;
@@ -327,11 +326,11 @@ document.querySelectorAll('[data-scroll-end]').forEach((el) => {
     body.set('_csrf', csrf);
     body.set('picture', set[at].id);
     pickBtn.disabled = true;
-    pickBtn.textContent = 'Saving\u2026';
+    pickBtn.textContent = earlogT('Saving\u2026');
     fetch(pickUrl, { method: 'POST', body: body, credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
       .then(function (r) { return r.json().catch(function () { return null; }).then(function (d) { if (!r.ok || !d || d.ok !== true) throw new Error((d && d.error) || 'HTTP ' + r.status); }); })
       .then(function () { window.location.reload(); })
-      .catch(function (e) { pickBtn.disabled = false; pickBtn.textContent = 'Use this picture'; window.alert('The pick was not saved: ' + e.message); });
+      .catch(function (e) { pickBtn.disabled = false; pickBtn.textContent = earlogT('Use this picture'); window.alert(earlogT('The pick was not saved: {error}', { error: e.message })); });
   }
   function go(step) {
     at = (at + step + set.length) % set.length;
@@ -376,14 +375,14 @@ document.querySelectorAll('[data-scroll-end]').forEach((el) => {
   });
   if (!first) return;
   grid.classList.add('has-range');
-  var fmt = function (s) { return new Date(s + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
+  var fmt = function (s) { return new Date(s + 'T12:00:00').toLocaleDateString(earlogLang.locale, { month: 'short', day: 'numeric', year: 'numeric' }); };
   var note = document.querySelector('[data-px-range-note]');
   if (note) {
     note.innerHTML = '';
-    note.appendChild(document.createTextNode('Highlighted: ' + fmt(from) + ' \u2013 ' + fmt(to) + ' (' + n + ' day' + (n === 1 ? '' : 's') + ') \u00b7 '));
+    note.appendChild(document.createTextNode(earlogTn(n, 'Highlighted: {from} – {to} ({n} day)', 'Highlighted: {from} – {to} ({n} days)', { from: fmt(from), to: fmt(to) }) + ' \u00b7 '));
     var all = document.createElement('a');
     all.href = location.pathname;
-    all.textContent = 'Show all days';
+    all.textContent = earlogT('Show all days');
     note.appendChild(all);
     note.hidden = false;
   }
@@ -657,7 +656,7 @@ document.querySelectorAll('[data-scroll-end]').forEach((el) => {
     whereList.textContent = under.map(function (p) { return sectionName(p.querySelector('.panel-heading h2')); }).join('  ·  ');
     var range = found.querySelector('[data-pg-range]');
     var page = range ? Number(range.getAttribute('data-page') || 1) : 1, pages = range ? Number(range.getAttribute('data-pages') || 1) : 1;
-    wherePage.textContent = pages > 1 ? 'page ' + page + ' of ' + pages : '';
+    wherePage.textContent = pages > 1 ? earlogT('page {page} of {pages}', { page: page, pages: pages }) : '';
     wherePage.hidden = pages <= 1;
     where.hidden = false;
   }

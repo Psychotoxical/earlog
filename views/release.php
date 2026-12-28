@@ -6,11 +6,11 @@ $trackMax = max_plays($tracks ?? []);
 <?php $mergePart = 'notice'; require __DIR__ . '/partials/merged-here.php'; ?>
 <div class="page-heading">
   <div class="entity-main">
-  <p class="eyebrow">RELEASE</p>
+  <p class="eyebrow"><?= e(t('RELEASE')) ?></p>
   <div class="entity-header">
     <div class="entity-cover">
       <?php if (!empty($artwork_url)): ?>
-      <?= zoomable_img($artwork_url, 'View the cover of ' . $name . ' larger') ?>
+      <?= zoomable_img($artwork_url, t('View the cover of {name} larger', ['name' => $name])) ?>
       <?php else: ?>
       <div class="entity-cover-fallback">♪</div>
       <?php endif; ?>
@@ -23,7 +23,7 @@ $trackMax = max_plays($tracks ?? []);
       <h1 class="entity-title"><?php if (!empty($mbid)): ?><span class="h1-mb"><?= release_mb_anchor($mbid) ?></span><?php endif; ?><?= e($name) ?><?= rank_badge('release', $rank ?? null) ?></h1>
       <p class="entity-by"><?= $byLine ?></p>
       <?php if ($name !== $originalName): ?>
-      <p class="muted">Originally “<?= e($originalName) ?>”</p>
+      <p class="muted"><?= e(t('Originally “{name}”', ['name' => $originalName])) ?></p>
       <?php endif; ?>
       <?php
       // Released May 12, 1997 · Label A, Label B and 3 more (all of them in the tooltip and behind "more")
@@ -34,65 +34,65 @@ $trackMax = max_plays($tracks ?? []);
       if ($labelLinks !== []) {
           $labelText = count($labelLinks) <= $labelShown + 1
               ? implode(', ', $labelLinks)
-              : implode(', ', array_slice($labelLinks, 0, $labelShown)) . '<details class="label-more"><summary> <span>and ' . (count($labelLinks) - $labelShown) . ' more</span></summary>, ' . implode(', ', array_slice($labelLinks, $labelShown)) . '</details>';
+              : implode(', ', array_slice($labelLinks, 0, $labelShown)) . '<details class="label-more"><summary> <span>' . e(t('and {n} more', ['n' => num(count($labelLinks) - $labelShown)])) . '</span></summary>, ' . implode(', ', array_slice($labelLinks, $labelShown)) . '</details>';
       }
       ?>
       <?php if ($relDate !== null || $labelText !== ''): ?>
-      <div class="muted release-facts"><?php if ($relDate !== null): ?>Released <?= e($relDate) ?><?php endif; ?><?php if ($relDate !== null && $labelText !== ''): ?> · <?php endif; ?><?php if ($labelText !== ''): ?><span class="release-labels"><?= count($labelLinks) > 1 ? 'Labels' : 'Label' ?>: <?= $labelText ?></span><?php endif; ?></div>
+      <div class="muted release-facts"><?php if ($relDate !== null): ?><?= e(t('Released {date}', ['date' => $relDate])) ?><?php endif; ?><?php if ($relDate !== null && $labelText !== ''): ?> · <?php endif; ?><?php if ($labelText !== ''): ?><span class="release-labels"><?= str_replace('{labels}', $labelText, e(t(count($labelLinks) > 1 ? 'Labels: {labels}' : 'Label: {labels}'))) ?></span><?php endif; ?></div>
       <?php endif; ?>
-      <p class="muted"><?= count_title((int)$plays, 'play', 'plays') ?><?= first_heard($firstHeard ?? null) ?></p><?= rank_line('release', $rank ?? null) ?>
-      <?php if (!empty($nextHabit)): ?><p class="muted next-line"><a class="first-heard" href="<?= e(purl('/release/' . (int)$rid . '/next')) ?>" data-next-open>What comes next</a></p><?php endif; ?>
+      <p class="muted"><?= e(tn((int)$plays, '{n} play', '{n} plays')) ?><?= first_heard($firstHeard ?? null) ?></p><?= rank_line('release', $rank ?? null) ?>
+      <?php if (!empty($nextHabit)): ?><p class="muted next-line"><a class="first-heard" href="<?= e(purl('/release/' . (int)$rid . '/next')) ?>" data-next-open><?= e(t('What comes next')) ?></a></p><?php endif; ?>
       <?php $mergePart = 'line'; require __DIR__ . '/partials/merged-here.php'; ?>
     </div>
   </div>
   </div>
   <div class="entity-side">
   <div class="entity-menu" data-entity-menu>
-  <button class="button entity-menu-toggle" type="button" aria-expanded="false" data-entity-menu-toggle>Actions <span aria-hidden="true">▾</span></button>
+  <button class="button entity-menu-toggle" type="button" aria-expanded="false" data-entity-menu-toggle><?= e(t('Actions')) ?> <span aria-hidden="true">▾</span></button>
   <div class="entity-actions">
     <?php if (can_edit()): ?>
-    <div class="labelled-group"><span class="group-label" aria-hidden="true">Edit</span>
-    <div class="button-group" role="group" aria-label="Edit">
-      <button class="button" type="button" data-edit-open aria-label="Edit name" data-tip="Rename this release. The new name only shows in your library">Name</button>
-      <button class="button" type="button" onclick="document.getElementById('mbidModal').showModal()" aria-label="Edit MBID" data-tip="Set, fix or delete the MusicBrainz ID of this release">MBID</button>
+    <div class="labelled-group"><span class="group-label" aria-hidden="true"><?= e(t('Edit')) ?></span>
+    <div class="button-group" role="group" aria-label="<?= e(t('Edit')) ?>">
+      <button class="button" type="button" data-edit-open aria-label="<?= e(t('Edit name')) ?>" data-tip="<?= e(t('Rename this release. The new name only shows in your library')) ?>"><?= e(t('Name')) ?></button>
+      <button class="button" type="button" onclick="document.getElementById('mbidModal').showModal()" aria-label="<?= e(t('Edit MBID')) ?>" data-tip="<?= e(t('Set, fix or delete the MusicBrainz ID of this release')) ?>">MBID</button>
       <?php if (!empty($mbid)): ?>
-      <button class="button" type="button" data-release-editions-open aria-label="Pick another edition" data-tip="Every edition of this album on MusicBrainz: pick another one (another label, country or format)">Editions</button>
+      <button class="button" type="button" data-release-editions-open aria-label="<?= e(t('Pick another edition')) ?>" data-tip="<?= e(t('Every edition of this album on MusicBrainz: pick another one (another label, country or format)')) ?>"><?= e(t('Editions')) ?></button>
       <?php endif; ?>
       <?php if (empty($various)): ?>
-      <button class="button" type="button" data-am-open="releaseArtistsModal" aria-label="Edit artists" data-tip="Choose who this release is credited to. Its tracks follow, unless you edited theirs">Artists</button>
+      <button class="button" type="button" data-am-open="releaseArtistsModal" aria-label="<?= e(t('Edit artists')) ?>" data-tip="<?= e(t('Choose who this release is credited to. Its tracks follow, unless you edited theirs')) ?>"><?= e(t('Artists')) ?></button>
       <?php endif; ?>
-      <button class="button" type="button" data-artwork-open data-tip="Add or replace the cover: upload, paste, a link or a suggestion" aria-label="<?= !empty($artwork_url) ? 'Edit artwork' : 'Add artwork' ?>">Artwork</button>
+      <button class="button" type="button" data-artwork-open data-tip="<?= e(t('Add or replace the cover: upload, paste, a link or a suggestion')) ?>" aria-label="<?= e(t(!empty($artwork_url) ? 'Edit artwork' : 'Add artwork')) ?>"><?= e(t('Artwork')) ?></button>
     </div>
     </div>
-    <div class="labelled-group"><span class="group-label group-label-mobile" aria-hidden="true">Actions</span>
-    <div class="button-group" role="group" aria-label="Actions">
+    <div class="labelled-group"><span class="group-label group-label-mobile" aria-hidden="true"><?= e(t('Actions')) ?></span>
+    <div class="button-group" role="group" aria-label="<?= e(t('Actions')) ?>">
       <form method="post" action="/release/<?= (int)$rid ?>/refresh" class="inline-form">
         <input type="hidden" name="_csrf" value="<?= e(csrf_token()) ?>">
-        <button class="button icon-btn" data-tip="Refresh from MusicBrainz" aria-label="Refresh from MusicBrainz" type="submit"><?= icon('refresh') ?><span class="btn-text">Refresh</span></button>
+        <button class="button icon-btn" data-tip="<?= e(t('Refresh from MusicBrainz')) ?>" aria-label="<?= e(t('Refresh from MusicBrainz')) ?>" type="submit"><?= icon('refresh') ?><span class="btn-text"><?= e(t('Refresh')) ?></span></button>
       </form>
-      <button class="button icon-btn" data-tip="Merge into another release: its listens move there, and future scrobbles follow" aria-label="Merge into another release" type="button" data-merge-open><?= icon('merge') ?><span class="btn-text">Merge</span></button>
+      <button class="button icon-btn" data-tip="<?= e(t('Merge into another release: its listens move there, and future scrobbles follow')) ?>" aria-label="<?= e(t('Merge into another release')) ?>" type="button" data-merge-open><?= icon('merge') ?><span class="btn-text"><?= e(t('Merge')) ?></span></button>
       <form method="post" action="/release/<?= (int)$rid ?>/various" class="inline-form">
         <input type="hidden" name="_csrf" value="<?= e(csrf_token()) ?>">
         <input type="hidden" name="various" value="<?= !empty($various) ? '0' : '1' ?>">
-        <?php $vaTip = !empty($various) ? 'Marked as Various Artists: click to unmark' : 'Mark as Various Artists (a compilation): each track is then credited to its own artists'; ?>
-        <button class="button icon-btn<?= !empty($various) ? ' is-on' : '' ?>" type="submit" data-tip="<?= e($vaTip) ?>" aria-label="Various Artists" aria-pressed="<?= !empty($various) ? 'true' : 'false' ?>"><?= icon('various') ?><span class="btn-text"><?= !empty($various) ? 'Not Various Artists' : 'Mark as Various Artists' ?></span></button>
+        <?php $vaTip = t(!empty($various) ? 'Marked as Various Artists: click to unmark' : 'Mark as Various Artists (a compilation): each track is then credited to its own artists'); ?>
+        <button class="button icon-btn<?= !empty($various) ? ' is-on' : '' ?>" type="submit" data-tip="<?= e($vaTip) ?>" aria-label="<?= e(t('Various Artists')) ?>" aria-pressed="<?= !empty($various) ? 'true' : 'false' ?>"><?= icon('various') ?><span class="btn-text"><?= e(t(!empty($various) ? 'Not Various Artists' : 'Mark as Various Artists')) ?></span></button>
       </form>
       <?php if (!empty($releaseEmpty)): ?>
-      <form method="post" action="/release/<?= (int)$rid ?>/delete-empty" class="inline-form" data-confirm="Delete this release? Nobody has listened to it. Its empty tracks are removed too.">
+      <form method="post" action="/release/<?= (int)$rid ?>/delete-empty" class="inline-form" data-confirm="<?= e(t('Delete this release? Nobody has listened to it. Its empty tracks are removed too.')) ?>">
         <input type="hidden" name="_csrf" value="<?= e(csrf_token()) ?>">
-        <button class="button danger-outline" type="submit">Delete empty release</button>
+        <button class="button danger-outline" type="submit"><?= e(t('Delete empty release')) ?></button>
       </form>
       <?php endif; ?>
     </div>
     </div>
     <?php endif; ?>
-    <div class="labelled-group"><span class="group-label" aria-hidden="true">Look up</span>
-    <div class="button-group" role="group" aria-label="Look up">
-      <a class="button icon-btn" data-tip="Search Discogs" href="https://www.discogs.com/search/?<?= e(http_build_query(['q' => trim($artist . ' ' . $name), 'type' => 'release'])) ?>" target="_blank" rel="noopener noreferrer" aria-label="Search Discogs"><?= icon('discogs') ?><span class="btn-text">Discogs</span></a>
+    <div class="labelled-group"><span class="group-label" aria-hidden="true"><?= e(t('Look up')) ?></span>
+    <div class="button-group" role="group" aria-label="<?= e(t('Look up')) ?>">
+      <a class="button icon-btn" data-tip="<?= e(t('Search Discogs')) ?>" href="https://www.discogs.com/search/?<?= e(http_build_query(['q' => trim($artist . ' ' . $name), 'type' => 'release'])) ?>" target="_blank" rel="noopener noreferrer" aria-label="<?= e(t('Search Discogs')) ?>"><?= icon('discogs') ?><span class="btn-text">Discogs</span></a>
       <?php if (!empty($mbid)): ?>
-      <a class="button icon-btn" href="https://musicbrainz.org/release/<?= e($mbid) ?>" target="_blank" rel="noopener" aria-label="View in MusicBrainz" data-tip="View in MusicBrainz"><?= icon('musicbrainz') ?><span class="btn-text">MusicBrainz</span></a>
+      <a class="button icon-btn" href="https://musicbrainz.org/release/<?= e($mbid) ?>" target="_blank" rel="noopener" aria-label="<?= e(t('View in MusicBrainz')) ?>" data-tip="<?= e(t('View in MusicBrainz')) ?>"><?= icon('musicbrainz') ?><span class="btn-text">MusicBrainz</span></a>
       <?php else: ?>
-      <a class="button icon-btn" href="https://musicbrainz.org/search?<?= e(http_build_query(['query' => implode(' AND ', array_filter([mb_fuzzy_field('release', (string)$name), mb_fuzzy_field('artist', (string)$artist)])), 'type' => 'release', 'method' => 'advanced'])) ?>" target="_blank" rel="noopener noreferrer" aria-label="Search MusicBrainz" data-tip="Search MusicBrainz"><?= icon('musicbrainz') ?><span class="btn-text">MusicBrainz</span></a>
+      <a class="button icon-btn" href="https://musicbrainz.org/search?<?= e(http_build_query(['query' => implode(' AND ', array_filter([mb_fuzzy_field('release', (string)$name), mb_fuzzy_field('artist', (string)$artist)])), 'type' => 'release', 'method' => 'advanced'])) ?>" target="_blank" rel="noopener noreferrer" aria-label="<?= e(t('Search MusicBrainz')) ?>" data-tip="<?= e(t('Search MusicBrainz')) ?>"><?= icon('musicbrainz') ?><span class="btn-text">MusicBrainz</span></a>
       <?php endif; ?>
     </div>
     </div>
@@ -107,29 +107,29 @@ $trackMax = max_plays($tracks ?? []);
 </div>
 <dialog id="nextModal" class="merge-modal next-modal" aria-labelledby="nextModalTitle">
   <div class="next-modal-head">
-    <h2 class="merge-title" id="nextModalTitle">What comes next after <?= e($name) ?></h2>
-    <button class="button subtle small" type="button" onclick="this.closest('dialog').close()" aria-label="Close">✕</button>
+    <h2 class="merge-title" id="nextModalTitle"><?= e(t('What comes next after {name}', ['name' => $name])) ?></h2>
+    <button class="button subtle small" type="button" onclick="this.closest('dialog').close()" aria-label="<?= e(t('Close')) ?>">✕</button>
   </div>
-  <div data-next-body><div class="empty-small">Loading…</div></div>
+  <div data-next-body><div class="empty-small"><?= e(t('Loading…')) ?></div></div>
 </dialog>
 <dialog id="mbidModal" class="merge-modal">
   <form method="post" action="/release/<?= (int)$rid ?>/mbid" class="merge-form">
     <input type="hidden" name="_csrf" value="<?= e(csrf_token()) ?>"><?= review_field() ?>
-    <h2 class="merge-title">Edit release MBID</h2>
-    <p class="muted small-text">Paste a MusicBrainz release MBID or link.<?php if (!empty($mbid)): ?> Delete MBID removes a wrong one for good: scrobbles and the workers will not fill it in again.<?php endif; ?> The MBID is shared by all accounts, like the cover it brings.</p>
-    <input class="merge-search" name="mbid" value="<?= e($mbid ?? '') ?>" autocomplete="off" aria-label="MusicBrainz release MBID or link">
+    <h2 class="merge-title"><?= e(t('Edit release MBID')) ?></h2>
+    <p class="muted small-text"><?= e(t('Paste a MusicBrainz release MBID or link.')) ?><?php if (!empty($mbid)): ?> <?= e(t('Delete MBID removes a wrong one for good: scrobbles and the workers will not fill it in again.')) ?><?php endif; ?> <?= e(t('The MBID is shared by all accounts, like the cover it brings.')) ?></p>
+    <input class="merge-search" name="mbid" value="<?= e($mbid ?? '') ?>" autocomplete="off" aria-label="<?= e(t('MusicBrainz release MBID or link')) ?>">
     <?php if (!empty($sameTitleOthers)):
         $n = count($sameTitleOthers);
         $names = array_slice(array_values(array_unique(array_filter(array_column($sameTitleOthers, 'artist')))), 0, 4); ?>
     <label class="same-title-line">
       <input type="checkbox" name="same_title" value="1" checked data-modal-same-title>
-      <span>Also use it for the <?= $n === 1 ? 'other release' : number_format($n) . ' other releases' ?> titled &ldquo;<?= e($originalName) ?>&rdquo;
+      <span><?= e(tn($n, 'Also use it for the other release titled “{title}”', 'Also use it for the {n} other releases titled “{title}”', ['title' => $originalName])) ?>
         <span class="muted">(<?= e(implode(', ', $names)) ?><?= $n > count($names) ? ', …' : '' ?>)</span></span>
     </label>
     <label class="same-title-line same-title-merge">
       <input type="checkbox" name="merge_various" value="1" checked data-modal-merge-various>
-      <span>&hellip;and merge <?= $n === 1 ? 'it' : 'them' ?> into this release, marked as Various Artists
-        <span class="muted">(only if MusicBrainz credits the release to Various Artists; each track keeps its artist, and every merge can be undone)</span></span>
+      <span><?= e(tn($n, '…and merge it into this release, marked as Various Artists', '…and merge them into this release, marked as Various Artists')) ?>
+        <span class="muted"><?= e(t('(only if MusicBrainz credits the release to Various Artists; each track keeps its artist, and every merge can be undone)')) ?></span></span>
     </label>
     <script>
     (function () {   /* merging needs the first box */
@@ -141,10 +141,10 @@ $trackMax = max_plays($tracks ?? []);
     <?php endif; ?>
     <div class="merge-actions">
       <?php if (!empty($mbid)): ?>
-        <button class="button subtle danger-outline" type="submit" name="delete" value="1" formnovalidate onclick="return confirm('Delete this MBID?');">Delete MBID</button>
+        <button class="button subtle danger-outline" type="submit" name="delete" value="1" formnovalidate onclick="return confirm(<?= e((string)json_encode(t('Delete this MBID?'))) ?>);"><?= e(t('Delete MBID')) ?></button>
       <?php endif; ?>
-      <button class="button primary" type="submit">Update</button>
-      <button class="button subtle" type="button" onclick="this.closest('dialog').close()">Cancel</button>
+      <button class="button primary" type="submit"><?= e(t('Update')) ?></button>
+      <button class="button subtle" type="button" onclick="this.closest('dialog').close()"><?= e(t('Cancel')) ?></button>
     </div>
   </form>
 </dialog>
@@ -159,29 +159,29 @@ require __DIR__ . '/partials/edit-name-modal.php';
 if (empty($various)) {
     $amId = 'releaseArtistsModal';
     $amAction = '/release/' . (int)$rid . '/artists';
-    $amTitle = 'Edit release artists';
-    $amIntro = 'Choose who this release is credited to in your library. This never changes the artist of a track: every track keeps its own artist.';
-    $amHint = 'An artist that is not in your library can be added by name (and MBID). A combined credit such as "A & B" can be added as one artist: the release then also shows on the pages of A and of B. For a compilation of many artists, use "Mark as Various Artists" rather than listing them.';
+    $amTitle = t('Edit release artists');
+    $amIntro = t('Choose who this release is credited to in your library. This never changes the artist of a track: every track keeps its own artist.');
+    $amHint = t('An artist that is not in your library can be added by name (and MBID). A combined credit such as "A & B" can be added as one artist: the release then also shows on the pages of A and of B. For a compilation of many artists, use "Mark as Various Artists" rather than listing them.');
     $amInitial = $releaseArtists;
     $amHidden = [];
     $amMulti = false;
     $amEdited = $releaseArtistsEdited;
     $amCombine = true;
-    $amResetLabel = 'Reset to original' . ($releaseDefaultArtist !== '' ? ' (' . $releaseDefaultArtist . ')' : '');
+    $amResetLabel = $releaseDefaultArtist !== '' ? t('Reset to original ({name})', ['name' => $releaseDefaultArtist]) : t('Reset to original');
     require __DIR__ . '/partials/artists-modal.php';
 }
 
 $amId = 'trackArtistsModal';
 $amAction = '/tracks/artists';
-$amTitle = 'Edit track artists';
-$amIntro = 'Choose who the selected tracks are by in your library. The artists of this release are not changed, and neither are the plays.';
-$amHint = 'At least one artist is always kept. Reset puts the selected tracks back on the artist they were scrobbled with.';
+$amTitle = t('Edit track artists');
+$amIntro = t('Choose who the selected tracks are by in your library. The artists of this release are not changed, and neither are the plays.');
+$amHint = t('At least one artist is always kept. Reset puts the selected tracks back on the artist they were scrobbled with.');
 $amInitial = [];
 $amHidden = ['release_id' => (int)$rid];
 $amMulti = true;
 $amEdited = true;
 $amCombine = true;
-$amResetLabel = 'Reset to the scrobbled artists';
+$amResetLabel = t('Reset to the scrobbled artists');
 require __DIR__ . '/partials/artists-modal.php';
 
 $mergeVarious = !empty($various);
@@ -198,39 +198,39 @@ require __DIR__ . '/partials/artwork-modal.php';
 <section class="panel candidate-panel">
   <div class="panel-heading">
     <div>
-      <h2><?= e(count_title(count($sameTitle) + 1, 'Release with the same title', 'Releases with the same title')) ?></h2>
-      <p>Other releases of your library are also called &ldquo;<?= e($originalName) ?>&rdquo; by the same artist. Each has its own page, MBID and tracks.</p>
+      <h2><?= e(tn(count($sameTitle) + 1, '{n} release with the same title', '{n} releases with the same title')) ?></h2>
+      <p><?= e(t('Other releases of your library are also called “{title}” by the same artist. Each has its own page, MBID and tracks.', ['title' => $originalName])) ?></p>
     </div>
   </div>
   <ul class="candidate-list">
     <li class="candidate">
       <div class="candidate-main">
-        <strong><?= e($originalName) ?> <span class="candidate-meta">#<?= (int)$rid ?> · this page</span></strong>
-        <span class="candidate-meta"><?= !empty($mbid) ? e($mbid) : 'no MBID' ?><?= $titleDefaultId === (int)$rid ? ' · gets new scrobbles with this title' : '' ?></span>
+        <strong><?= e($originalName) ?> <span class="candidate-meta">#<?= (int)$rid ?> · <?= e(t('this page')) ?></span></strong>
+        <span class="candidate-meta"><?= !empty($mbid) ? e($mbid) : e(t('no MBID')) ?><?= $titleDefaultId === (int)$rid ? ' · ' . e(t('gets new scrobbles with this title')) : '' ?></span>
       </div>
     </li>
     <?php foreach ($sameTitle as $st): ?>
     <li class="candidate">
       <div class="candidate-main">
         <strong><a href="<?= e(release_href((int)$aid, $artist, (int)$st['id'], $originalName)) ?>"><?= e($originalName) ?></a> <span class="candidate-meta">#<?= (int)$st['id'] ?></span></strong>
-        <span class="candidate-meta"><?= !empty($st['mbid']) ? e($st['mbid']) : 'no MBID' ?> · <?= count_title((int)$st['plays'], 'play', 'plays') ?><?= $titleDefaultId === (int)$st['id'] ? ' · gets new scrobbles with this title' : '' ?></span>
+        <span class="candidate-meta"><?= !empty($st['mbid']) ? e($st['mbid']) : e(t('no MBID')) ?> · <?= e(tn((int)$st['plays'], '{n} play', '{n} plays')) ?><?= $titleDefaultId === (int)$st['id'] ? ' · ' . e(t('gets new scrobbles with this title')) : '' ?></span>
       </div>
     </li>
     <?php endforeach; ?>
   </ul>
-  <p class="muted small-text">A scrobble that carries a release MBID goes to the release that has it. A scrobble with only the title goes to the release chosen here (by default the oldest). To separate their tracks, tick tracks below and move them.</p>
+  <p class="muted small-text"><?= e(t('A scrobble that carries a release MBID goes to the release that has it. A scrobble with only the title goes to the release chosen here (by default the oldest). To separate their tracks, tick tracks below and move them.')) ?></p>
   <div class="entity-actions">
     <?php if ($titleDefaultId !== (int)$rid): ?>
     <form class="inline-form" method="post" action="/release/<?= (int)$rid ?>/default-name">
       <input type="hidden" name="_csrf" value="<?= e(csrf_token()) ?>">
-      <button class="button subtle small" type="submit">Use this release for new scrobbles of &ldquo;<?= e($originalName) ?>&rdquo;</button>
+      <button class="button subtle small" type="submit"><?= e(t('Use this release for new scrobbles of “{title}”', ['title' => $originalName])) ?></button>
     </form>
     <?php endif; ?>
     <?php if ($titleOverride): ?>
     <form class="inline-form" method="post" action="/release/<?= (int)$rid ?>/default-name">
       <input type="hidden" name="_csrf" value="<?= e(csrf_token()) ?>">
       <input type="hidden" name="clear" value="1">
-      <button class="button subtle small" type="submit">Back to the oldest release by default</button>
+      <button class="button subtle small" type="submit"><?= e(t('Back to the oldest release by default')) ?></button>
     </form>
     <?php endif; ?>
   </div>
@@ -241,8 +241,8 @@ require __DIR__ . '/partials/artwork-modal.php';
 <section class="panel"<?= list_panel_attrs($pg) ?>>
   <div class="panel-heading">
     <div>
-      <h2><?= e(count_title(count($participants), 'Compilation artist', 'Compilation artists')) ?><?= list_range($pg) ?></h2>
-      <p>This release is marked as Various Artists. Each artist below contributed at least one track.</p>
+      <h2><?= e(tn(count($participants), '{n} Compilation artist', '{n} Compilation artists')) ?><?= list_range($pg) ?></h2>
+      <p><?= e(t('This release is marked as Various Artists. Each artist below contributed at least one track.')) ?></p>
     </div>
     <?php require __DIR__ . '/partials/view-menu.php'; ?>
   </div>
@@ -250,18 +250,18 @@ require __DIR__ . '/partials/artwork-modal.php';
   <div class="library-grid release-grid<?= $releaseView === 'covers' ? ' is-covers' : '' ?>" data-release-grid>
     <div class="library-row library-header">
       <div class="library-art"></div>
-      <div class="library-name">ARTIST</div>
+      <div class="library-name"><?= e(t('ARTIST')) ?></div>
       <div class="library-mb"></div>
       <div class="library-plays"><?= plays_head() ?></div>
     </div>
     <?php foreach (list_slice($participants, $pg) as $p): $pid = !empty($p['artist_id']) ? (int)$p['artist_id'] : null; $pHref = artist_href($pid, (string)$p['name']);
-      $pMb = !empty($p['mbid']) ? '<a href="https://musicbrainz.org/artist/' . e($p['mbid']) . '" target="_blank" rel="noopener noreferrer" class="mb-link" aria-label="View in MusicBrainz" data-tip="View in MusicBrainz">' . icon('musicbrainz') . '</a>' : ''; ?>
+      $pMb = !empty($p['mbid']) ? '<a href="https://musicbrainz.org/artist/' . e($p['mbid']) . '" target="_blank" rel="noopener noreferrer" class="mb-link" aria-label="' . e(t('View in MusicBrainz')) . '" data-tip="' . e(t('View in MusicBrainz')) . '">' . icon('musicbrainz') . '</a>' : ''; ?>
     <div class="library-row">
       <div class="library-art"><?= art_link($pHref, $p['picture'] ?? null) ?></div>
-      <div class="library-name"><strong><?= link_or_text($pHref, (string)$p['name']) ?></strong><span><?= e(number_format((int)$p['tracks']) . ((int)$p['tracks'] === 1 ? ' track' : ' tracks')) ?>
+      <div class="library-name"><strong><?= link_or_text($pHref, (string)$p['name']) ?></strong><span><?= e(tn((int)$p['tracks'], '{n} track', '{n} tracks')) ?>
         <?php if ($pMb !== ''): ?><span class="mb-line"> · <?= $pMb ?></span>
         <?php elseif (!empty($p['last_error'])): ?> · <?= e($p['last_error']) ?>
-        <?php else: ?> · Not matched yet<?php endif; ?></span></div>
+        <?php else: ?> · <?= e(t('Not matched yet')) ?><?php endif; ?></span></div>
       <div class="library-mb"><?= $pMb ?></div>
       <div class="library-plays"><?= plays_bar((int)$p['plays'], $participantMax) ?></div>
     </div>
@@ -275,36 +275,36 @@ require __DIR__ . '/partials/artwork-modal.php';
 <section class="panel candidate-panel">
   <div class="panel-heading">
     <div>
-      <h2><?= e(count_title(count($candidates), 'MusicBrainz match', 'MusicBrainz matches')) ?></h2>
-      <p>Several releases on MusicBrainz could be this release (editions and reissues share a title). Pick the right one, or dismiss the suggestions.</p>
+      <h2><?= e(tn(count($candidates), '{n} MusicBrainz match', '{n} MusicBrainz matches')) ?></h2>
+      <p><?= e(t('Several releases on MusicBrainz could be this release (editions and reissues share a title). Pick the right one, or dismiss the suggestions.')) ?></p>
     </div>
     <form method="post" action="/release/<?= (int)$rid ?>/mbid">
       <input type="hidden" name="_csrf" value="<?= e(csrf_token()) ?>"><?= review_field() ?>
       <input type="hidden" name="dismiss_candidates" value="1">
-      <button class="button subtle small" type="submit">None of these</button>
+      <button class="button subtle small" type="submit"><?= e(t('None of these')) ?></button>
     </form>
   </div>
   <ul class="candidate-list">
     <?php foreach ($candidates as $c): ?>
     <li class="candidate candidate-with-cover">
       <?php $caa = 'https://coverartarchive.org/'; ?>
-      <a class="candidate-cover" href="https://musicbrainz.org/release/<?= e($c['mbid']) ?>/cover-art" target="_blank" rel="noopener noreferrer" aria-label="Cover art of this release on MusicBrainz">
+      <a class="candidate-cover" href="https://musicbrainz.org/release/<?= e($c['mbid']) ?>/cover-art" target="_blank" rel="noopener noreferrer" aria-label="<?= e(t('Cover art of this release on MusicBrainz')) ?>">
         <img alt="" loading="lazy" referrerpolicy="no-referrer" src="<?= e($caa . 'release/' . $c['mbid'] . '/front-250') ?>"
              data-cover-img<?= !empty($c['group_mbid']) ? ' data-cover-group="' . e($caa . 'release-group/' . $c['group_mbid'] . '/front-250') . '"' : '' ?>>
-        <span class="candidate-cover-none" hidden>no cover</span>
+        <span class="candidate-cover-none" hidden><?= e(t('no cover')) ?></span>
       </a>
       <div class="candidate-main">
         <strong><a href="https://musicbrainz.org/release/<?= e($c['mbid']) ?>" target="_blank" rel="noopener noreferrer"><?= e($c['title']) ?></a><?= $c['artist_credit'] ? ' — ' . e($c['artist_credit']) : '' ?></strong>
-        <span class="candidate-meta"><?= e(implode(' · ', array_filter([(string)$c['release_date'], (string)$c['country'], (string)$c['format'], (int)$c['track_count'] > 0 ? (int)$c['track_count'] . ' tracks' : '', (string)$c['status'], (string)$c['group_type'], 'score ' . (int)$c['score']]))) ?></span>
+        <span class="candidate-meta"><?= e(implode(' · ', array_filter([(string)$c['release_date'], (string)$c['country'], (string)$c['format'], (int)$c['track_count'] > 0 ? tn((int)$c['track_count'], '{n} track', '{n} tracks') : '', (string)$c['status'], (string)$c['group_type'], t('score {n}', ['n' => (int)$c['score']])]))) ?></span>
         <?= release_candidate_fit($c, (string)$originalName, $fitArtists ?? [], !empty($various), count($tracks ?? [])) ?>
-        <span class="candidate-fit"><span class="fit fit-wait" data-cover-chip>… cover art</span></span>
+        <span class="candidate-fit"><span class="fit fit-wait" data-cover-chip>… <?= e(t('cover art')) ?></span></span>
       </div>
       <form method="post" action="/release/<?= (int)$rid ?>/mbid">
         <input type="hidden" name="_csrf" value="<?= e(csrf_token()) ?>"><?= review_field() ?>
         <input type="hidden" name="mbid" value="<?= e($c['mbid']) ?>">
         <?php if (!empty($sameTitleOthers)): ?><input type="hidden" name="same_title" value="1" data-same-title><?php endif; ?>
         <?php if (!empty($sameTitleOthers) && release_credit_various((string)$c['artist_credit'])): ?><input type="hidden" name="merge_various" value="1" data-merge-various><?php endif; ?>
-        <button class="button primary small" type="submit">Use this</button>
+        <button class="button primary small" type="submit"><?= e(t('Use this')) ?></button>
       </form>
     </li>
     <?php endforeach; ?>
@@ -314,14 +314,14 @@ require __DIR__ . '/partials/artwork-modal.php';
       $names = array_slice(array_values(array_unique(array_filter(array_column($sameTitleOthers, 'artist')))), 0, 4); ?>
   <label class="same-title-line">
     <input type="checkbox" checked data-same-title-toggle>
-    <span>Also use it for the <?= $n === 1 ? 'other release' : number_format($n) . ' other releases' ?> titled &ldquo;<?= e($originalName) ?>&rdquo;
+    <span><?= e(tn($n, 'Also use it for the other release titled “{title}”', 'Also use it for the {n} other releases titled “{title}”', ['title' => $originalName])) ?>
       <span class="muted">(<?= e(implode(', ', $names)) ?><?= $n > count($names) ? ', …' : '' ?>)</span></span>
   </label>
   <?php if (array_filter($candidates, static fn(array $c): bool => release_credit_various((string)$c['artist_credit']))): ?>
   <label class="same-title-line same-title-merge">
     <input type="checkbox" checked data-merge-various-toggle>
-    <span>&hellip;and merge <?= $n === 1 ? 'it' : 'them' ?> into this release, marked as Various Artists
-      <span class="muted">(with a Various Artists match; each track keeps its artist, and every merge can be undone)</span></span>
+    <span><?= e(tn($n, '…and merge it into this release, marked as Various Artists', '…and merge them into this release, marked as Various Artists')) ?>
+      <span class="muted"><?= e(t('(with a Various Artists match; each track keeps its artist, and every merge can be undone)')) ?></span></span>
   </label>
   <?php endif; ?>
   <script>
@@ -355,8 +355,8 @@ require __DIR__ . '/partials/artwork-modal.php';
       c.textContent = ({ ok: '✓', maybe: '≈', bad: '✗' })[state] + ' ' + text;
     }
     function loaded(img) {
-      if (img.hasAttribute('data-cover-fallback')) chip(img, 'maybe', 'cover from another edition');
-      else chip(img, 'ok', 'cover art');
+      if (img.hasAttribute('data-cover-fallback')) chip(img, 'maybe', earlogT('cover from another edition'));
+      else chip(img, 'ok', earlogT('cover art'));
     }
     function failed(img) {
       var group = img.getAttribute('data-cover-group');
@@ -368,7 +368,7 @@ require __DIR__ . '/partials/artwork-modal.php';
       img.hidden = true;
       img.parentNode.querySelector('.candidate-cover-none').hidden = false;
       img.parentNode.classList.add('is-empty');
-      chip(img, 'bad', 'no cover art');
+      chip(img, 'bad', earlogT('no cover art'));
     }
     document.querySelectorAll('img[data-cover-img]').forEach(function (img) {
       img.addEventListener('load', function () { loaded(img); });
@@ -383,15 +383,15 @@ require __DIR__ . '/partials/artwork-modal.php';
 <section class="panel"<?= list_panel_attrs($pg) ?>>
   <div class="panel-heading">
     <div>
-      <h2><?= e(count_title(count($tracks), 'Track', 'Tracks')) ?><?= list_range($pg) ?></h2>
-      <?php if (can_edit()): ?><p>Tick tracks to change who they are by, or to move them to another release. The release's own artists are not affected.</p><?php endif; ?>
+      <h2><?= e(tn(count($tracks), '{n} Track', '{n} Tracks')) ?><?= list_range($pg) ?></h2>
+      <?php if (can_edit()): ?><p><?= e(t("Tick tracks to change who they are by, or to move them to another release. The release's own artists are not affected.")) ?></p><?php endif; ?>
     </div>
     <div class="panel-actions entity-menu panel-menu" data-entity-menu>   <?php /* a button group; an "Actions" dropdown on small screens (app.js) */ ?>
-      <button class="button small entity-menu-toggle" type="button" aria-expanded="false" data-entity-menu-toggle>Actions <span aria-hidden="true">▾</span></button>
+      <button class="button small entity-menu-toggle" type="button" aria-expanded="false" data-entity-menu-toggle><?= e(t('Actions')) ?> <span aria-hidden="true">▾</span></button>
       <div class="entity-actions">
-        <div class="button-group" role="group" aria-label="Selected tracks">
-          <button type="button" class="button" data-tracks-artists-open disabled>Edit artists of selected tracks…</button>
-          <button type="button" class="button" data-move-tracks-open disabled>Move selected tracks to another release…</button>
+        <div class="button-group" role="group" aria-label="<?= e(t('Selected tracks')) ?>">
+          <button type="button" class="button" data-tracks-artists-open disabled><?= e(t('Edit artists of selected tracks…')) ?></button>
+          <button type="button" class="button" data-move-tracks-open disabled><?= e(t('Move selected tracks to another release…')) ?></button>
         </div>
       </div>
     </div>
@@ -399,16 +399,16 @@ require __DIR__ . '/partials/artwork-modal.php';
   <div data-pg-body>
   <div class="library-grid">
     <div class="library-row library-header">
-      <div class="library-check"><input type="checkbox" data-track-all aria-label="Select all tracks"></div>
-      <div class="library-name">TRACK</div>
+      <div class="library-check"><input type="checkbox" data-track-all aria-label="<?= e(t('Select all tracks')) ?>"></div>
+      <div class="library-name"><?= e(t('TRACK')) ?></div>
       <div class="library-plays"><?= plays_head() ?></div>
-      <div class="library-date library-last">LAST</div>
+      <div class="library-date library-last"><?= e(t('LAST')) ?></div>
     </div>
     <?php foreach (list_slice($tracks, $pg) as $t): $tTid = !empty($t['track_id']) ? (int)$t['track_id'] : 0; ?>
     <div class="library-row">
       <div class="library-check">
         <?php if ($tTid > 0): ?>
-        <input type="checkbox" data-track-select value="<?= $tTid ?>" data-artists="<?= e((string)json_encode(array_map(static fn(array $a): array => ['id' => $a['id'], 'name' => $a['name']], $t['artists']), JSON_UNESCAPED_UNICODE)) ?>" aria-label="Select <?= e((string)$t['track_name']) ?>">
+        <input type="checkbox" data-track-select value="<?= $tTid ?>" data-artists="<?= e((string)json_encode(array_map(static fn(array $a): array => ['id' => $a['id'], 'name' => $a['name']], $t['artists']), JSON_UNESCAPED_UNICODE)) ?>" aria-label="<?= e(t('Select {name}', ['name' => (string)$t['track_name']])) ?>">
         <?php endif; ?>
       </div>
       <div class="library-name"><strong><?= link_or_text(track_href($aid, $artist, $rid, $name, $tTid > 0 ? $tTid : null, $t['track_name']), (string)$t['track_name']) ?></strong><span><?php foreach (($t['links'] ?? $t['artists']) as $i => $ta): ?><?= $i > 0 ? ' &amp; ' : '' ?><?= artist_credit_links((int)$ta['id'], (string)$ta['name'], $ta['members'] ?? []) ?><?php endforeach; ?></span></div>
@@ -432,7 +432,7 @@ require __DIR__ . '/partials/artwork-modal.php';
   function refresh() {
     var n = selected().length, total = boxes().length, all = document.querySelector('[data-track-all]');
     btn.disabled = n === 0;
-    btn.textContent = n === 0 ? 'Edit artists of selected tracks\u2026' : 'Edit artists of ' + n + (n === 1 ? ' track' : ' tracks') + '\u2026';
+    btn.textContent = n === 0 ? earlogT('Edit artists of selected tracks\u2026') : earlogTn(n, 'Edit artists of {n} track\u2026', 'Edit artists of {n} tracks\u2026');
     if (all) { all.checked = n > 0 && n === total; all.indeterminate = n > 0 && n < total; }
   }
   document.addEventListener('change', function (ev) {
@@ -451,7 +451,7 @@ require __DIR__ . '/partials/artwork-modal.php';
     dlg.raOpen({
       artists: same ? lists[0] : [],
       trackIds: rows.map(function (b) { return b.value; }),
-      note: same ? '' : 'The selected tracks have different artists. Choose the artists to set (or to add) on every one of them.'
+      note: same ? '' : earlogT('The selected tracks have different artists. Choose the artists to set (or to add) on every one of them.')
     });
   });
   refresh();

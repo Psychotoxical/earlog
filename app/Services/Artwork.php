@@ -463,7 +463,7 @@ final class Artwork
                 $kept[] = $item;
             }
             if ($kept !== []) {
-                $groups[] = ['title' => $groupTitle, 'items' => $kept];
+                $groups[] = ['title' => \App\I18n::text($groupTitle), 'items' => $kept];   // the titles below, in the page's language
             }
         };
 
@@ -477,7 +477,7 @@ final class Artwork
                 continue;   // MusicBrainz knows the release, the archive has no images for it: normal
             }
             if ($response['status'] !== 200) {
-                $notes[] = 'Cover Art Archive could not be searched (' . self::describeFailure($response) . ').';
+                $notes[] = \App\I18n::text('Cover Art Archive could not be searched ({reason}).', ['reason' => self::describeFailure($response)]);
                 continue;
             }
             $add($groupTitle, self::caaItems(json_decode((string)$response['body'], true)));
@@ -504,7 +504,7 @@ final class Artwork
         if (isset($responses['itunes'])) {
             $response = $responses['itunes'];
             if ($response['status'] !== 200) {
-                $notes[] = 'iTunes could not be searched (' . self::describeFailure($response) . ').';
+                $notes[] = \App\I18n::text('iTunes could not be searched ({reason}).', ['reason' => self::describeFailure($response)]);
             } else {
                 $items = [];
                 $data = json_decode((string)$response['body'], true);
@@ -532,7 +532,7 @@ final class Artwork
             }
             $response = $responses[$key];
             if ($response['status'] !== 200) {
-                $notes[] = 'Deezer could not be searched (' . self::describeFailure($response) . ').';
+                $notes[] = \App\I18n::text('Deezer could not be searched ({reason}).', ['reason' => self::describeFailure($response)]);
                 break;
             }
             $data = json_decode((string)$response['body'], true);
@@ -555,7 +555,7 @@ final class Artwork
         $add('Deezer', $deezerItems);
 
         if ($mbid === '') {
-            $notes[] = 'No MusicBrainz release is linked to this release yet, so Cover Art Archive suggestions are limited. Use "Refresh" on the release page to find one.';
+            $notes[] = \App\I18n::text('No MusicBrainz release is linked to this release yet, so Cover Art Archive suggestions are limited. Use "Refresh" on the release page to find one.');
         }
 
         return ['mbid' => $mbid, 'groups' => $groups, 'notes' => $notes];

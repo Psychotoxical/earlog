@@ -90,11 +90,12 @@ final class Timeline
         $total = (int)$count->fetchColumn();
 
         /* ---- titles, breadcrumb, navigation ---- */
-        $crumbs = [['Years', $level === 'all' ? null : \purl('/all-time.html')]];
+        // Dates in the page's language; a date that starts a title or a breadcrumb step takes a capital (French month and day names have none).
+        $crumbs = [[\App\I18n::text('Years'), $level === 'all' ? null : \purl('/all-time.html')]];
         $prev = $next = null;
 
         if ($level === 'all') {
-            $heading = 'All-time';
+            $heading = \App\I18n::text('All-time');
             $periodName = 'all-time';
         } elseif ($level === 'year') {
             $heading = (string)$y;
@@ -103,24 +104,24 @@ final class Timeline
             if ($first < $from) $prev = \purl('/' . ($y - 1) . '.html');
             if ($to <= $now) $next = \purl('/' . ($y + 1) . '.html');
         } elseif ($level === 'month') {
-            $heading = $start->format('F Y');
-            $periodName = $heading;
+            $heading = \App\I18n::ucfirst(\App\I18n::date('F Y', $start->getTimestamp()));
+            $periodName = \App\I18n::date('F Y', $start->getTimestamp());   // in a sentence: "in December 2025", "en décembre 2025"
             $crumbs[] = [(string)$y, \purl(sprintf('/%04d.html', $y))];
-            $crumbs[] = [$start->format('F'), null];
+            $crumbs[] = [\App\I18n::ucfirst(\App\I18n::date('F', $start->getTimestamp())), null];
             if ($first < $from) $prev = \purl('/' . $start->modify('-1 month')->format('Y-m') . '.html');
             if ($to <= $now) $next = \purl('/' . $end->format('Y-m') . '.html');
         } else {
-            $heading = $start->format('l, F j, Y');
+            $heading = \App\I18n::ucfirst(\App\I18n::date('l, F j, Y', $start->getTimestamp()));
             $periodName = $heading;
             $crumbs[] = [(string)$y, \purl(sprintf('/%04d.html', $y))];
-            $crumbs[] = [$start->format('F'), \purl(sprintf('/%04d-%02d.html', $y, $mo))];
-            $crumbs[] = [$start->format('D j'), null];
+            $crumbs[] = [\App\I18n::ucfirst(\App\I18n::date('F', $start->getTimestamp())), \purl(sprintf('/%04d-%02d.html', $y, $mo))];
+            $crumbs[] = [\App\I18n::ucfirst(\App\I18n::date('D j', $start->getTimestamp())), null];
             if ($first < $from) $prev = \purl('/' . $start->modify('-1 day')->format('Y-m-d') . '.html');
             if ($to <= $now) $next = \purl('/' . $end->format('Y-m-d') . '.html');
         }
 
         $vars = [
-            'level' => $level, 'nav' => 'years', 'heading' => $heading, 'headingShort' => $level === 'day' ? $start->format('D, M j, Y') : null, 'periodName' => $periodName, 'total' => $total,
+            'level' => $level, 'nav' => 'years', 'heading' => $heading, 'headingShort' => $level === 'day' ? \App\I18n::ucfirst(\App\I18n::date('D, M j, Y', $start->getTimestamp())) : null, 'periodName' => $periodName, 'total' => $total,
             'crumbs' => $crumbs, 'prevUrl' => $prev, 'nextUrl' => $next,
         ];
 
@@ -179,14 +180,14 @@ final class Timeline
                 }
                 $bars[] = $level === 'all'
                     ? ['label' => (string)$k, 'count' => $c, 'top' => $t, 'href' => \purl('/' . $k . '.html'), 'future' => $future]
-                    : ['label' => $s->format('F'), 'count' => $c, 'top' => $t, 'href' => \purl(sprintf('/%04d-%02d.html', $y, $k)), 'future' => $future];
+                    : ['label' => \App\I18n::ucfirst(\App\I18n::date('F', $s->getTimestamp())), 'count' => $c, 'top' => $t, 'href' => \purl(sprintf('/%04d-%02d.html', $y, $k)), 'future' => $future];
             }
         } else {
             $days = (int)$start->format('t');
             for ($dd = 1; $dd <= $days; $dd++) {
                 $s = new DateTimeImmutable(sprintf('%04d-%02d-%02d 00:00:00', $y, $mo, $dd));
                 [$c, $t, $future] = $measure($s, $s->modify('+1 day'), false);
-                $bars[] = ['label' => $s->format('D. M d'), 'count' => $c, 'top' => $t, 'href' => \purl(sprintf('/%04d-%02d-%02d.html', $y, $mo, $dd)), 'future' => $future];
+                $bars[] = ['label' => \App\I18n::ucfirst(\App\I18n::date('D. M d', $s->getTimestamp())), 'count' => $c, 'top' => $t, 'href' => \purl(sprintf('/%04d-%02d-%02d.html', $y, $mo, $dd)), 'future' => $future];
             }
         }
         $max = 0;
@@ -760,15 +761,25 @@ final class Timeline
             $hourLabels[] = $h . 'h';
             $hourNames[] = sprintf('%02d:00–%02d:59', $h, $h);
         }
-        $dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-        $monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+        // Names in the page's language: a known Monday (2024-01-01) and the first of each month of 2024, written with I18n::date().
+        $dayNames = $dayShort = $monthNames = $monthShort = [];
+        for ($i = 0; $i < 7; $i++) {
+            $ts = mktime(12, 0, 0, 1, 1 + $i, 2024);
+            $dayNames[] = \App\I18n::date('l', $ts);
+            $dayShort[] = \App\I18n::date('D', $ts);
+        }
+        for ($i = 0; $i < 12; $i++) {
+            $ts = mktime(12, 0, 0, $i + 1, 1, 2024);
+            $monthNames[] = \App\I18n::date('F', $ts);
+            $monthShort[] = \App\I18n::date('M', $ts);
+        }
 
         $charts = [
-            'hours' => self::chart('Hours', 'Listens by hour of the day', $hourLabels, $hourNames, $hours),
-            'days' => self::chart('Weekdays', 'Listens by day of the week', array_map(static fn(string $n): string => substr($n, 0, 3), $dayNames), $dayNames, $days),
+            'hours' => self::chart(\App\I18n::text('Hours'), \App\I18n::text('Listens by hour of the day'), $hourLabels, $hourNames, $hours),
+            'days' => self::chart(\App\I18n::text('Weekdays'), \App\I18n::text('Listens by day of the week'), $dayShort, $dayNames, $days),
         ];
         if ($level !== 'month') {
-            $charts['months'] = self::chart('Months', 'Listens by month of the year', array_map(static fn(string $n): string => substr($n, 0, 3), $monthNames), $monthNames, $months);
+            $charts['months'] = self::chart(\App\I18n::text('Months'), \App\I18n::text('Listens by month of the year'), $monthShort, $monthNames, $months);
         }
 
         return $charts;
@@ -837,7 +848,7 @@ final class Timeline
             foreach ($run as $key => $v) {
                 $run[$key] = $v + $series[$key][$i];
             }
-            $months[] = ['label' => $d->format('F Y'), 'year' => (int)$d->format('Y'), 'month' => (int)$d->format('n')] + $run;
+            $months[] = ['label' => \App\I18n::date('F Y', $d->getTimestamp()), 'year' => (int)$d->format('Y'), 'month' => (int)$d->format('n')] + $run;
         }
 
         return ['months' => $months];
@@ -890,7 +901,7 @@ final class Timeline
                 'label' => $labels[$i],
                 'count' => $c,
                 'pct' => $c / $max * 100,
-                'tip' => $names[$i] . ': ' . number_format($c) . ((int)$c === 1 ? ' listen' : ' listens') . ($sum > 0 ? ' (' . number_format($c / $sum * 100, 1) . ' %)' : ''),
+                'tip' => \App\I18n::text('{name}: {count}', ['name' => $names[$i], 'count' => \App\I18n::plural((int)$c, '{n} listen', '{n} listens')]) . ($sum > 0 ? ' (' . \App\I18n::number($c / $sum * 100, 1) . ' %)' : ''),
             ];
         }
 

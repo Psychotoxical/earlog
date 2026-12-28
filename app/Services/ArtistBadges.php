@@ -40,11 +40,11 @@ final class ArtistBadges
         $d = self::load();
         $out = '';
         if (isset($d['eya'][$artistId])) {
-            $tip = 'Every-Year Artist: listened to every year since ' . $d['since'];
+            $tip = \App\I18n::text('Every-Year Artist: listened to every year since {year}', ['year' => $d['since']]);
             $out .= '<span class="eya-badge" role="img" aria-label="' . e($tip) . '" data-tip="' . e($tip) . '">⬤</span>';
         }
         if (isset($d['tops'][$artistId])) {
-            $tip = '#1 artist in ' . self::years($d['tops'][$artistId]);
+            $tip = \App\I18n::text('#1 artist in {years}', ['years' => self::years($d['tops'][$artistId])]);
             $out .= '<span class="top1-badge" role="img" aria-label="' . e($tip) . '" data-tip="' . e($tip) . '">★</span>';
         }
 
@@ -57,7 +57,7 @@ final class ArtistBadges
         sort($years);
         $last = array_pop($years);
 
-        return $years === [] ? (string)$last : implode(', ', $years) . ' & ' . $last;
+        return $years === [] ? (string)$last : implode(', ', $years) . ' ' . \App\I18n::text('&') . ' ' . $last;
     }
 
     /** @return array{eya:array<int,true>,tops:array<int,list<int>>,since:int} */

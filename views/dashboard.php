@@ -1,65 +1,65 @@
 <div class="page-heading" data-mini-bar="title">
   <div>
-    <p class="eyebrow"><?= e(your('YOUR LISTENING SPACE')) ?></p>
-    <h1>Overview</h1>
-    <?php if (can_edit()): ?><p class="muted">A quiet look at what you've been listening to.</p><?php endif; ?>
+    <p class="eyebrow"><?= e(your_t('YOUR LISTENING SPACE')) ?></p>
+    <h1><?= e(t('Overview')) ?></h1>
+    <?php if (can_edit()): ?><p class="muted"><?= e(t('A quiet look at what you\'ve been listening to.')) ?></p><?php endif; ?>
   </div>
-  <a class="button subtle" href="<?= e(purl('/today.html')) ?>">View history <span>→</span></a>
+  <a class="button subtle" href="<?= e(purl('/today.html')) ?>"><?= e(t('View history')) ?> <span>→</span></a>
 </div>
 <div class="stat-grid">
   <a class="stat-card" href="<?= e(purl('/all-time.html')) ?>">
-    <span>Total listens</span>
-    <strong><?= number_format($total) ?></strong>
-    <small>Recorded listens</small>
+    <span><?= e(t('Total listens')) ?></span>
+    <strong><?= num($total) ?></strong>
+    <small><?= e(t('Recorded listens')) ?></small>
   </a>
   <a class="stat-card stat-artists" href="<?= e(purl('/artists')) ?>">
-    <span>Artists</span>
-    <strong><?= number_format($artists) ?></strong>
-    <small>Distinct artists</small>
+    <span><?= e(t('Artists')) ?></span>
+    <strong><?= num($artists) ?></strong>
+    <small><?= e(t('Distinct artists')) ?></small>
   </a>
   <a class="stat-card stat-releases" href="<?= e(purl('/releases')) ?>">
-    <span>Releases</span>
-    <strong><?= number_format($releases) ?></strong>
-    <small>Distinct releases</small>
+    <span><?= e(t('Releases')) ?></span>
+    <strong><?= num($releases) ?></strong>
+    <small><?= e(t('Distinct releases')) ?></small>
   </a>
   <a class="stat-card stat-tracks" href="<?= e(purl('/tracks')) ?>">
-    <span>Tracks</span>
-    <strong><?= number_format($tracks) ?></strong>
-    <small>Distinct tracks</small>
+    <span><?= e(t('Tracks')) ?></span>
+    <strong><?= num($tracks) ?></strong>
+    <small><?= e(t('Distinct tracks')) ?></small>
   </a>
   <a class="stat-card stat-labels" href="<?= e(purl('/labels')) ?>">
-    <span>Labels</span>
-    <strong><?= number_format((int)($labelCount ?? 0)) ?></strong>
-    <small>Distinct labels</small>
+    <span><?= e(t('Labels')) ?></span>
+    <strong><?= num((int)($labelCount ?? 0)) ?></strong>
+    <small><?= e(t('Distinct labels')) ?></small>
   </a>
 </div>
 <?php if ($total > 0): $st = $days['stats']; ?>
 <div class="ov-stats">
-  <a class="ov-stat" href="<?= e(purl('/' . $st['monthKey'] . '.html')) ?>" title="This month's listens">
-    <span>This month</span>
-    <strong><?= number_format($st['month']) ?></strong>
+  <a class="ov-stat" href="<?= e(purl('/' . $st['monthKey'] . '.html')) ?>" title="<?= e(t('This month\'s listens')) ?>">
+    <span><?= e(t('This month')) ?></span>
+    <strong><?= num($st['month']) ?></strong>
     <?php $diff = $st['month'] - $st['prevToDate']; ?>
-    <small class="<?= $diff >= 0 ? 'ov-up' : 'ov-down' ?>"><?= $diff >= 0 ? '▲ +' : '▼ ' ?><?= number_format($diff) ?> vs last month at this point</small>
+    <small class="<?= $diff >= 0 ? 'ov-up' : 'ov-down' ?>"><?= $diff >= 0 ? '▲ +' : '▼ ' ?><?= e(t('{n} vs last month at this point', ['n' => num($diff)])) ?></small>
   </a>
   <?php // the Pixel grid with the current streak highlighted (none going on: the longest one)
   $sFrom = $st['streakFrom'] ?? null; $sTo = $st['streakTo'] ?? null;
   if ($sFrom === null) { $sFrom = $st['longestFrom'] ?? null; $sTo = $st['longestTo'] ?? null; }
   $streakHref = purl('/pixel-grid.html') . ($sFrom !== null && $sTo !== null ? '?from=' . $sFrom . '&to=' . $sTo : ''); ?>
-  <a class="ov-stat" href="<?= e($streakHref) ?>" title="<?= ($st['streakFrom'] ?? null) !== null ? 'This streak on the Pixel grid' : 'The longest streak on the Pixel grid' ?>">
-    <span>Listening streak</span>
-    <strong><?= number_format($st['streak']) ?> day<?= $st['streak'] === 1 ? '' : 's' ?></strong>
-    <small>Longest: <?= number_format($st['longest']) ?> day<?= $st['longest'] === 1 ? '' : 's' ?><?php if ($st['longestTo']): ?>, until <?= e(date('M j, Y', strtotime($st['longestTo']))) ?><?php endif; ?></small>
+  <a class="ov-stat" href="<?= e($streakHref) ?>" title="<?= e(t(($st['streakFrom'] ?? null) !== null ? 'This streak on the Pixel grid' : 'The longest streak on the Pixel grid')) ?>">
+    <span><?= e(t('Listening streak')) ?></span>
+    <strong><?= e(tn($st['streak'], '{n} day', '{n} days')) ?></strong>
+    <small><?php $longest = tn($st['longest'], '{n} day', '{n} days'); ?><?= e($st['longestTo'] ? t('Longest: {days}, until {date}', ['days' => $longest, 'date' => ldate('M j, Y', strtotime($st['longestTo']))]) : t('Longest: {days}', ['days' => $longest])) ?></small>
   </a>
   <div class="ov-stat ov-stat-linked">
-    <a class="ov-stat-cover" href="<?= e(purl('/all-time.html')) ?>" title="All time" aria-label="Average: all time"></a>
-    <span>Average</span>
-    <strong><?= number_format($st['avg'], 1) ?> / day</strong>
-    <small><?php if ($st['busiest']): ?>Busiest: <a href="<?= e(purl('/' . $st['busiest'][0] . '.html')) ?>"><?= e(date('M j, Y', strtotime($st['busiest'][0]))) ?></a> (<?= number_format($st['busiest'][1]) ?>)<?php endif; ?></small>
+    <a class="ov-stat-cover" href="<?= e(purl('/all-time.html')) ?>" title="<?= e(t('All time')) ?>" aria-label="<?= e(t('Average: all time')) ?>"></a>
+    <span><?= e(t('Average')) ?></span>
+    <strong><?= e(t('{n} / day', ['n' => num($st['avg'], 1)])) ?></strong>
+    <small><?php if ($st['busiest']): ?><?= t('Busiest: {date} ({n})', ['date' => '<a href="' . e(purl('/' . $st['busiest'][0] . '.html')) . '">' . e(ldate('M j, Y', strtotime($st['busiest'][0]))) . '</a>', 'n' => e(num($st['busiest'][1]))]) ?><?php endif; ?></small>
   </div>
-  <a class="ov-stat" href="<?= e(purl('/pixel-grid.html')) ?>#milestones" title="The milestones reached so far">
-    <span>Next milestone</span>
-    <strong><?= number_format($st['next']) ?></strong>
-    <small><?= number_format($st['remaining']) ?> to go<?= $st['eta'] !== null ? ' · ≈ ' . e($st['etaDate']) : '' ?></small>
+  <a class="ov-stat" href="<?= e(purl('/pixel-grid.html')) ?>#milestones" title="<?= e(t('The milestones reached so far')) ?>">
+    <span><?= e(t('Next milestone')) ?></span>
+    <strong><?= num($st['next']) ?></strong>
+    <small><?= e(t('{n} to go', ['n' => num($st['remaining'])])) ?><?= $st['eta'] !== null ? ' · ≈ ' . e($st['etaDate']) : '' ?></small>
   </a>
 </div>
 <?php endif; ?>
@@ -67,22 +67,22 @@
   <section class="panel">
     <div class="panel-heading">
       <div>
-        <h2>Recently played</h2>
-        <p><?= e(your('Your latest listens, refreshed automatically')) ?></p>
+        <h2><?= e(t('Recently played')) ?></h2>
+        <p><?= e(your_t('Your latest listens, refreshed automatically')) ?></p>
       </div>
-      <a href="<?= e(purl('/today.html')) ?>">All history →</a>
+      <a href="<?= e(purl('/today.html')) ?>"><?= e(t('All history')) ?> →</a>
     </div>
     <div data-recent data-url="<?= e(profile_base() . '/recent') ?>"><?php require __DIR__ . '/partials/recent-list.php'; ?></div>
   </section>
   <section class="panel ov-block" data-ov-block="top">
     <div class="panel-heading">
       <div>
-        <h2>Top artists</h2>
-        <p>By number of listens</p>
+        <h2><?= e(t('Top artists')) ?></h2>
+        <p><?= e(t('By number of listens')) ?></p>
       </div>
-      <a href="<?= e(purl('/artists')) ?>">Explore →</a>
+      <a href="<?= e(purl('/artists')) ?>"><?= e(t('Explore')) ?> →</a>
     </div>
-    <?php $ovBlock = 'top'; $ovPeriod = $topPeriod; $ovChoices = \App\Services\Dashboard::PERIODS; require __DIR__ . '/partials/ov-period.php'; ?>
+    <?php $ovBlock = 'top'; $ovPeriod = $topPeriod; $ovChoices = \App\Services\Dashboard::periods(); require __DIR__ . '/partials/ov-period.php'; ?>
     <div class="ov-body" data-ov-body><?php require __DIR__ . '/partials/ov-top-artists.php'; ?></div>
   </section>
 </div>
@@ -91,15 +91,15 @@
 <section class="panel ov-heatmap">
   <div class="panel-heading">
     <div>
-      <h2>The last 12 months</h2>
-      <p><?= count_title((int)$hm['total'], 'listen', 'listens') ?> · one square per day</p>
+      <h2><?= e(t('The last 12 months')) ?></h2>
+      <p><?= e(tn((int)$hm['total'], '{n} listen', '{n} listens')) ?> · <?= e(t('one square per day')) ?></p>
     </div>
-    <a href="<?= e(purl('/pixel-grid.html')) ?>">Full pixel grid →</a>
+    <a href="<?= e(purl('/pixel-grid.html')) ?>"><?= e(t('Full pixel grid')) ?> →</a>
   </div>
   <div class="ov-heat-wrap">
   <div class="ov-heat-main">
   <div class="px-chart">
-    <div class="px-weekdays ov-weekdays" aria-hidden="true"><span>M</span><span></span><span>W</span><span></span><span>F</span><span></span><span>S</span></div>
+    <div class="px-weekdays ov-weekdays" aria-hidden="true"><span><?= e(t('M')) ?></span><span></span><span><?= e(t('W')) ?></span><span></span><span><?= e(t('F')) ?></span><span></span><span><?= e(t('S')) ?></span></div>
     <div class="px-scroll" data-scroll-end>
       <div class="px-labels" style="--weeks:<?= (int)$hm['weeks'] ?>">
         <?php foreach ($hm['monthLabels'] as $l): ?><span class="ov-month-label" style="grid-column:<?= (int)$l['col'] + 1 ?>"><?= e($l['text']) ?></span><?php endforeach; ?>
@@ -113,16 +113,16 @@
       </div>
     </div>
   </div>
-  <div class="px-legend"><span>fewer</span><i class="px-0"></i><i class="px-1"></i><i class="px-2"></i><i class="px-3"></i><i class="px-4"></i><i class="px-5"></i><span>more</span><span class="px-legend-break" aria-hidden="true"></span><i class="px-ms"></i><span><?= e($hm['milestoneLabel']) ?>-listen milestone</span></div>
+  <div class="px-legend"><span><?= e(t('fewer')) ?></span><i class="px-0"></i><i class="px-1"></i><i class="px-2"></i><i class="px-3"></i><i class="px-4"></i><i class="px-5"></i><span><?= e(t('more')) ?></span><span class="px-legend-break" aria-hidden="true"></span><i class="px-ms"></i><span><?= e(t('{n}-listen milestone', ['n' => $hm['milestoneLabel']])) ?></span></div>
   </div>
   <aside class="ov-heat-side">
-    <div class="ov-fig"><span>Active days</span><strong><?= number_format($hm['active']) ?> <small>/ <?= number_format($hm['days']) ?></small></strong><em><?= $hm['days'] > 0 ? round($hm['active'] / $hm['days'] * 100) : 0 ?>% of days with music</em></div>
-    <div class="ov-fig"><span>Daily average</span><strong><?= number_format($hm['days'] > 0 ? $hm['total'] / $hm['days'] : 0, 1) ?></strong><em><?= number_format($hm['active'] > 0 ? $hm['total'] / $hm['active'] : 0, 1) ?> on active days</em></div>
+    <div class="ov-fig"><span><?= e(t('Active days')) ?></span><strong><?= num($hm['active']) ?> <small>/ <?= num($hm['days']) ?></small></strong><em><?= e(t('{pct}% of days with music', ['pct' => $hm['days'] > 0 ? round($hm['active'] / $hm['days'] * 100) : 0])) ?></em></div>
+    <div class="ov-fig"><span><?= e(t('Daily average')) ?></span><strong><?= num($hm['days'] > 0 ? $hm['total'] / $hm['days'] : 0, 1) ?></strong><em><?= e(t('{n} on active days', ['n' => num($hm['active'] > 0 ? $hm['total'] / $hm['active'] : 0, 1)])) ?></em></div>
     <?php if ($hm['busiest']): ?>
-    <div class="ov-fig"><span>Busiest day</span><strong><a href="<?= e(purl('/' . $hm['busiest']['date'] . '.html')) ?>"><?= e(date('M j', strtotime($hm['busiest']['date']))) ?></a></strong><em><?= count_title((int)$hm['busiest']['n'], 'listen', 'listens') ?> · <?= e(date('Y', strtotime($hm['busiest']['date']))) ?></em></div>
+    <div class="ov-fig"><span><?= e(t('Busiest day')) ?></span><strong><a href="<?= e(purl('/' . $hm['busiest']['date'] . '.html')) ?>"><?= e(ldate('M j', strtotime($hm['busiest']['date']))) ?></a></strong><em><?= e(tn((int)$hm['busiest']['n'], '{n} listen', '{n} listens')) ?> · <?= e(date('Y', strtotime($hm['busiest']['date']))) ?></em></div>
     <?php endif; ?>
     <?php if ($hm['bestMonth']): ?>
-    <div class="ov-fig"><span>Best month</span><strong><a href="<?= e(purl('/' . $hm['bestMonth']['ym'] . '.html')) ?>"><?= e(date('F', strtotime($hm['bestMonth']['ym'] . '-01'))) ?></a></strong><em><?= count_title((int)$hm['bestMonth']['n'], 'listen', 'listens') ?> · <?= e(substr($hm['bestMonth']['ym'], 0, 4)) ?></em></div>
+    <div class="ov-fig"><span><?= e(t('Best month')) ?></span><strong><a href="<?= e(purl('/' . $hm['bestMonth']['ym'] . '.html')) ?>"><?= e(ldate('F', strtotime($hm['bestMonth']['ym'] . '-01'))) ?></a></strong><em><?= e(tn((int)$hm['bestMonth']['n'], '{n} listen', '{n} listens')) ?> · <?= e(substr($hm['bestMonth']['ym'], 0, 4)) ?></em></div>
     <?php endif; ?>
   </aside>
   </div>
@@ -133,23 +133,23 @@
   <section class="panel otd-panel">
     <div class="panel-heading">
       <div>
-        <h2>On this day</h2>
-        <p><?= e(date('F j')) ?> in previous years</p>
+        <h2><?= e(t('On this day')) ?></h2>
+        <p><?= e(t('{date} in previous years', ['date' => ldate('F j')])) ?></p>
       </div>
     </div>
     <?php if (!$onThisDay['days']): ?>
-      <div class="empty-small"><?= $onThisDay['years'] > 0 ? e('Nothing was played on ' . date('F j') . ' in previous years.') : e('Nothing yet: this is the first year of listens.') ?></div>
+      <div class="empty-small"><?= $onThisDay['years'] > 0 ? e(t('Nothing was played on {date} in previous years.', ['date' => ldate('F j')])) : e(t('Nothing yet: this is the first year of listens.')) ?></div>
     <?php else: ?>
-      <div class="otd-list" tabindex="0" aria-label="On this day, by year">
+      <div class="otd-list" tabindex="0" aria-label="<?= e(t('On this day, by year')) ?>">
         <?php foreach ($onThisDay['days'] as $d): ?>
         <div class="otd-year">
-          <a class="otd-head" href="<?= e($d['href']) ?>"><strong><?= (int)$d['year'] ?></strong><span><?= number_format($d['plays']) ?> listen<?= $d['plays'] === 1 ? '' : 's' ?> →</span></a>
+          <a class="otd-head" href="<?= e($d['href']) ?>"><strong><?= (int)$d['year'] ?></strong><span><?= e(tn($d['plays'], '{n} listen', '{n} listens')) ?> →</span></a>
           <div class="otd-items">
-            <?php foreach (['artist' => 'Artist', 'release' => 'Album', 'track' => 'Track'] as $k => $kLabel): $it = $d[$k]; if ($it === null) continue; ?>
+            <?php foreach (['artist' => t('Artist'), 'release' => t('Album'), 'track' => t('Track')] as $k => $kLabel): $it = $d[$k]; if ($it === null) continue; ?>
             <div class="otd-item">
               <div class="rank-art"><?= art_link($it['href'], $it['art'] ?? null) ?></div>
               <div class="otd-text">
-                <small><?= e($kLabel) ?> · <?= number_format($it['plays']) ?></small>
+                <small><?= e($kLabel) ?> · <?= num($it['plays']) ?></small>
                 <strong><?= link_or_text($it['href'], $it['name']) ?></strong>
                 <?php if (!empty($it['sub'])): ?><span><?= link_or_text($it['subHref'] ?? null, $it['sub']) ?></span><?php endif; ?>
               </div>
@@ -164,12 +164,12 @@
   <section class="panel ov-block" data-ov-block="disc">
     <div class="panel-heading">
       <div>
-        <h2>Recent discoveries</h2>
-        <p>Artists heard for the first time</p>
+        <h2><?= e(t('Recent discoveries')) ?></h2>
+        <p><?= e(t('Artists heard for the first time')) ?></p>
       </div>
-      <a href="<?= e(purl('/discovery.html')) ?>">Discovery →</a>
+      <a href="<?= e(purl('/discovery.html')) ?>"><?= e(t('Discovery')) ?> →</a>
     </div>
-    <?php $ovBlock = 'disc'; $ovPeriod = $discPeriod; $ovChoices = array_diff_key(\App\Services\Dashboard::PERIODS, ['all' => 1]); require __DIR__ . '/partials/ov-period.php'; ?>
+    <?php $ovBlock = 'disc'; $ovPeriod = $discPeriod; $ovChoices = array_diff_key(\App\Services\Dashboard::periods(), ['all' => 1]); require __DIR__ . '/partials/ov-period.php'; ?>
     <div class="ov-body" data-ov-body><?php require __DIR__ . '/partials/ov-discoveries.php'; ?></div>
   </section>
 </div>

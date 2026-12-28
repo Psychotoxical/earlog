@@ -1,6 +1,6 @@
 <?php $miniBar = 'title'; require __DIR__ . '/partials/timeline-head.php'; ?>
 <section class="panel">
-  <div class="panel-heading"><div><h2>One bar per day</h2><p><span class="wide-only">One row per year, newest first. Every month starts at the same position in every row.</span><span class="phone-only">One column per year, newest on the left. Every month starts at the same height in every column.</span></p></div></div>
+  <div class="panel-heading"><div><h2><?= e(t('One bar per day')) ?></h2><p><span class="wide-only"><?= e(t('One row per year, newest first. Every month starts at the same position in every row.')) ?></span><span class="phone-only"><?= e(t('One column per year, newest on the left. Every month starts at the same height in every column.')) ?></span></p></div></div>
   <div class="y2y-scroll">
     <div class="y2y">
       <div class="y2y-row y2y-months-row"><span></span>

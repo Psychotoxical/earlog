@@ -7,10 +7,10 @@ $miniBar = 'title';   // the compact bar (app.js)
 require __DIR__ . '/partials/timeline-head.php';
 ?>
 <?php if (!$years): ?>
-  <section class="panel"><div class="empty-small">No listens yet.</div></section>
+  <section class="panel"><div class="empty-small"><?= e(t('No listens yet.')) ?></div></section>
 <?php else: ?>
 <section class="panel">
-  <div class="panel-heading"><div><h2>Every month</h2><p>The most played artist of each month; the picture opens the month, the name the artist</p></div></div>
+  <div class="panel-heading"><div><h2><?= e(t('Every month')) ?></h2><p><?= e(t('The most played artist of each month; the picture opens the month, the name the artist')) ?></p></div></div>
   <div class="mt-years">
     <?php foreach ($years as $row): ?>
     <div class="mt-year">
@@ -18,15 +18,15 @@ require __DIR__ . '/partials/timeline-head.php';
       <div class="mt-months">
         <?php foreach ($row['months'] as $i => $c): ?>
           <?php if ($c === null): ?>
-          <div class="mt-cell mt-empty" aria-hidden="true"><span class="mt-month"><?= e(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][$i]) ?></span></div>
+          <div class="mt-cell mt-empty" aria-hidden="true"><span class="mt-month"><?= e(ldate('M', gmmktime(12, 0, 0, $i + 1, 15, 2024))) ?></span></div>
           <?php else: $share = $c['total'] > 0 ? (int)round($c['plays'] / $c['total'] * 100) : 0; ?>
           <div class="mt-cell">
-            <a class="mt-art" href="<?= e(purl('/' . $c['key'] . '.html')) ?>" data-tip="<?= e($c['label']) ?>" data-n="<?= (int)$c['plays'] ?>" data-tip-extra="<?= e($c['name'] . ' · ' . $share . ' % of ' . count_title((int)$c['total'], 'listen', 'listens')) ?>"<?= !empty($c['art']) ? ' data-tip-art="' . e($c['art']) . '"' : '' ?>>
+            <a class="mt-art" href="<?= e(purl('/' . $c['key'] . '.html')) ?>" data-tip="<?= e($c['label']) ?>" data-n="<?= (int)$c['plays'] ?>" data-tip-extra="<?= e($c['name'] . ' · ' . tn((int)$c['total'], '{share} % of {n} listen', '{share} % of {n} listens', ['share' => $share])) ?>"<?= !empty($c['art']) ? ' data-tip-art="' . e($c['art']) . '"' : '' ?>>
               <?php if (!empty($c['art'])): ?><img src="<?= e($c['art']) ?>" alt="" loading="lazy"><?php else: ?><span class="mt-fallback">♪</span><?php endif; ?>
               <span class="mt-month"><?= e($c['short']) ?></span>
             </a>
             <span class="mt-name"><?= link_or_text($c['href'], $c['name']) ?><?= artist_badges($c['aid'] ?? null) ?></span>
-            <span class="mt-plays"><?= number_format($c['plays']) ?> <?= $c['plays'] === 1 ? 'play' : 'plays' ?></span>
+            <span class="mt-plays"><?= e(tn((int)$c['plays'], '{n} play', '{n} plays')) ?></span>
           </div>
           <?php endif; ?>
         <?php endforeach; ?>

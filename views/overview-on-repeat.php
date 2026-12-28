@@ -32,21 +32,22 @@ $rpLong = static function (int $a, int $b): string {
 $rpTop = $top[0] ?? null;
 ?>
 <?php if (!$runs): ?>
-  <section class="panel"><div class="empty-small">Nothing on repeat yet: no track was played <?= $rpMin ?> times in a row.</div></section>
+  <section class="panel"><div class="empty-small"><?= e(t('Nothing on repeat yet: no track was played {n} times in a row.', ['n' => $rpMin])) ?></div></section>
 <?php else: ?>
 <?php if ($rpTop !== null): ?>
-<blockquote class="ls-summary rp-summary">Your record: <strong><?= e($rpTop['name']) ?></strong><?= $rpTop['sub'] !== null ? ' by ' . e($rpTop['sub']) : '' ?>,
-  <?= number_format($rpTop['plays']) ?> times in a row on <?= e(date('l, M j, Y', $rpTop['from'])) ?>, from <?= e(date('H:i', $rpTop['from'])) ?> to
-  <?= e(date('H:i', $rpTop['to'])) ?>. In all, <?= number_format(count(array_unique(array_map(static fn(array $r): string => $r['track'] . "\0" . $r['artist'], $runs)))) ?> tracks
-  were played <?= $rpMin ?> times or more in a row, <?= number_format(count($runs)) ?> times.</blockquote>
+<?php $rpWho = '<strong>' . e($rpTop['name']) . '</strong>'; if ($rpTop['sub'] !== null) $rpWho = th('{name} by {artist}', ['name' => $rpWho, 'artist' => e($rpTop['sub'])]);
+  $rpTracks = count(array_unique(array_map(static fn(array $r): string => $r['track'] . "\0" . $r['artist'], $runs))); ?>
+<blockquote class="ls-summary rp-summary"><?= th('Your record: {who}, {n} times in a row on {day}, from {from} to {to}.', ['who' => $rpWho, 'n' => num($rpTop['plays']),
+    'day' => e(ldate('l, M j, Y', $rpTop['from'])), 'from' => date('H:i', $rpTop['from']), 'to' => date('H:i', $rpTop['to'])]) ?>
+  <?= e(tn($rpTracks, 'In all, {n} track was played {min} times or more in a row, {runs} times.', 'In all, {n} tracks were played {min} times or more in a row, {runs} times.', ['min' => $rpMin, 'runs' => num(count($runs))])) ?></blockquote>
 <?php endif; ?>
 <section class="panel rp-panel">
-  <div class="panel-heading"><div><h2>Every run</h2><p>Each dot is a track played <?= $rpMin ?> times or more in a row, higher the more times; click one to open that day</p></div></div>
+  <div class="panel-heading"><div><h2><?= e(t('Every run')) ?></h2><p><?= e(t('Each dot is a track played {n} times or more in a row, higher the more times; click one to open that day', ['n' => $rpMin])) ?></p></div></div>
   <div class="rp-chart">
     <div class="rp-plot">
       <?php foreach ($rpTicks as $v): ?><span class="rp-hline" style="bottom:<?= $rpY($v) ?>%"><b><?= (int)$v ?>×</b></span><?php endforeach; ?>
       <?php foreach ($rpYears as $y => $x): ?><i class="rp-vline" style="left:<?= $x ?>%"></i><?php endforeach; ?>
-      <?php foreach ($runs as $r): ?><a class="rp-dot<?= $r['n'] === $rpMax ? ' is-top' : '' ?>" href="<?= e(purl('/' . date('Y-m-d', $r['from']) . '.html')) ?>" style="left:<?= $rpX($r['from']) ?>%;bottom:<?= $rpY($r['n']) ?>%" data-tip="<?= e(date('D, M j, Y', $r['from']) . ' · ' . $r['n'] . '× in a row') ?>" data-tip-extra="<?= e($r['artist'] . ' – ' . $r['track']) ?>" aria-label="<?= e($r['track'] . ' by ' . $r['artist'] . ', ' . $r['n'] . ' times in a row on ' . date('M j, Y', $r['from'])) ?>"></a><?php endforeach; ?>
+      <?php foreach ($runs as $r): ?><a class="rp-dot<?= $r['n'] === $rpMax ? ' is-top' : '' ?>" href="<?= e(purl('/' . date('Y-m-d', $r['from']) . '.html')) ?>" style="left:<?= $rpX($r['from']) ?>%;bottom:<?= $rpY($r['n']) ?>%" data-tip="<?= e(ldate('D, M j, Y', $r['from']) . ' · ' . t('{n}× in a row', ['n' => $r['n']])) ?>" data-tip-extra="<?= e($r['artist'] . ' – ' . $r['track']) ?>" aria-label="<?= e(t('{track} by {artist}, {n} times in a row on {date}', ['track' => $r['track'], 'artist' => $r['artist'], 'n' => $r['n'], 'date' => ldate('M j, Y', $r['from'])])) ?>"></a><?php endforeach; ?>
     </div>
     <div class="rp-axis" aria-hidden="true">
       <?php $k = 0; foreach ($rpYears as $y => $x): if ($k++ % $rpStride !== 0) continue; ?><span style="left:<?= $x ?>%"><?= (int)$y ?></span><?php endforeach; ?>
@@ -54,7 +55,7 @@ $rpTop = $top[0] ?? null;
   </div>
 </section>
 <section class="panel rp-panel">
-  <div class="panel-heading"><div><h2>Longest runs</h2><p>The <?= count($top) ?> tracks played the most times in a row, each with its longest run</p></div></div>
+  <div class="panel-heading"><div><h2><?= e(t('Longest runs')) ?></h2><p><?= e(t('The {n} tracks played the most times in a row, each with its longest run', ['n' => count($top)])) ?></p></div></div>
   <div class="rp-list" style="--rp-rows:<?= (int)ceil(count($top) / 2) ?>">
     <?php foreach ($top as $i => $it): ?>
     <div class="binge-row rp-row">
@@ -63,7 +64,7 @@ $rpTop = $top[0] ?? null;
       <div class="top-text">
         <strong><?= link_or_text($it['href'], $it['name']) ?><?= artist_badges($it['aid'] ?? null) ?></strong>
         <?php if ($it['sub'] !== null): ?><span><?= link_or_text($it['subHref'], $it['sub']) ?><?= artist_badges($it['subAid'] ?? null) ?></span><?php endif; ?>
-        <a class="binge-when" href="<?= e(purl('/' . date('Y-m-d', $it['from']) . '.html')) ?>" title="<?= e(date('l, M j, Y', $it['from'])) ?>"><?= e(date('M j, Y', $it['from']) . ' · ' . $rpSpan($it['from'], $it['to'])) ?></a>
+        <a class="binge-when" href="<?= e(purl('/' . date('Y-m-d', $it['from']) . '.html')) ?>" title="<?= e(ldate('l, M j, Y', $it['from'])) ?>"><?= e(ldate('M j, Y', $it['from']) . ' · ' . $rpSpan($it['from'], $it['to'])) ?></a>
       </div>
       <div class="rp-side">
         <span class="rp-times"><?= (int)$it['plays'] ?>×</span>

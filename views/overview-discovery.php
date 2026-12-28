@@ -1,6 +1,6 @@
 <?php $miniBar = 'sections'; require __DIR__ . '/partials/timeline-head.php'; ?>
 <?php if (!$years): ?>
-  <section class="panel"><div class="empty-small">Discovery needs at least two years of listening.</div></section>
+  <section class="panel"><div class="empty-small"><?= e(t('Discovery needs at least two years of listening.')) ?></div></section>
 <?php else: ?>
   <?php foreach ($years as $y):
     $discovery = $y['discovery'];

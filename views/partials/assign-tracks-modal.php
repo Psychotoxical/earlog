@@ -9,17 +9,17 @@
 <dialog id="assignModal" class="merge-modal" data-search-url="/release-search" data-artist="<?= (int)$aid ?>">
   <div class="merge-form">
     <input type="hidden" name="release_id" value="">
-    <h2 class="merge-title">Assign to a release</h2>
+    <h2 class="merge-title"><?= e(t('Assign to a release')) ?></h2>
     <p class="muted small-text" data-assign-count></p>
-    <input class="merge-search" type="search" placeholder="Search your releases…" autocomplete="off" aria-label="Search releases">
+    <input class="merge-search" type="search" placeholder="<?= e(t('Search your releases…')) ?>" autocomplete="off" aria-label="<?= e(t('Search releases')) ?>">
     <ul class="merge-results" aria-live="polite"></ul>
-    <label class="field-label" for="assignMbid">Not in your library? A MusicBrainz release link or MBID</label>
+    <label class="field-label" for="assignMbid"><?= e(t('Not in your library? A MusicBrainz release link or MBID')) ?></label>
     <input class="merge-search" id="assignMbid" name="release_mbid" type="text" placeholder="https://musicbrainz.org/release/…" autocomplete="off" spellcheck="false" data-assign-mbid>
     <div class="merge-summary" aria-live="polite"></div>
-    <p class="muted small-text">Each track keeps its own artist and the release's artists are not changed. Later scrobbles of the same tracks go to this release too. Other accounts are not affected.</p>
+    <p class="muted small-text"><?= e(t('Each track keeps its own artist and the release\'s artists are not changed. Later scrobbles of the same tracks go to this release too. Other accounts are not affected.')) ?></p>
     <div class="merge-actions">
-      <button class="button primary" type="submit" disabled>Assign</button>
-      <button class="button subtle" type="button" data-assign-cancel>Cancel</button>
+      <button class="button primary" type="submit" disabled><?= e(t('Assign')) ?></button>
+      <button class="button subtle" type="button" data-assign-cancel><?= e(t('Cancel')) ?></button>
     </div>
   </div>
 </dialog>
@@ -43,11 +43,11 @@
   var timer = null, ctrl = null, seq = 0;
 
   function selected() { return boxes().filter(function (b) { return b.checked; }).length; }
-  function plural(n) { return n + (n === 1 ? ' track' : ' tracks'); }
+  function plural(n) { return earlogTn(n, '{n} track', '{n} tracks'); }
   function refresh() {
     var n = selected();
     openBtn.disabled = n === 0;
-    openBtn.textContent = n === 0 ? 'Assign to a release\u2026' : 'Assign ' + plural(n) + ' to a release\u2026';
+    openBtn.textContent = n === 0 ? earlogT('Assign to a release\u2026') : earlogT('Assign {items} to a release\u2026', { items: plural(n) });
     var all = form.querySelector('[data-select-all]'), total = boxes().length;
     if (all) { all.checked = n > 0 && n === total; all.indeterminate = n > 0 && n < total; }
   }
@@ -74,11 +74,11 @@
     Array.prototype.forEach.call(list.children, function (n) { n.classList.remove('selected'); n.removeAttribute('aria-selected'); });
     li.classList.add('selected');
     li.setAttribute('aria-selected', 'true');
-    summary.textContent = 'Assign ' + plural(selected()) + ' to \u201C' + item.label + '\u201D' + (item.sub ? ' (' + item.sub + ')' : '') + '.';
+    summary.textContent = item.sub ? earlogT('Assign {items} to \u201C{title}\u201D ({sub}).', { items: plural(selected()), title: item.label, sub: item.sub }) : earlogT('Assign {items} to \u201C{title}\u201D.', { items: plural(selected()), title: item.label });
   }
   function render(items) {
     list.textContent = '';
-    if (!items.length) { note('No matching release in your library.', 'merge-empty'); return; }
+    if (!items.length) { note(earlogT('No matching release in your library.'), 'merge-empty'); return; }
     items.forEach(function (item) {
       var li = document.createElement('li');
       li.className = 'merge-result';
@@ -99,7 +99,7 @@
       var name = document.createElement('strong');
       name.textContent = item.label;
       var meta = document.createElement('span');
-      meta.textContent = (item.sub ? item.sub + ' \u00B7 ' : '') + Number(item.plays).toLocaleString() + (Number(item.plays) === 1 ? ' play' : ' plays');
+      meta.textContent = (item.sub ? item.sub + ' \u00B7 ' : '') + earlogTn(Number(item.plays), '{n} play', '{n} plays');
       text.appendChild(name); text.appendChild(meta);
       li.appendChild(art); li.appendChild(text);
       li.addEventListener('click', function () { choose(item, li); });
@@ -112,18 +112,18 @@
     var mine = ++seq;
     if (ctrl) ctrl.abort();
     ctrl = new AbortController();
-    note('Searching\u2026', 'merge-empty');
+    note(earlogT('Searching\u2026'), 'merge-empty');
     var url = dlg.getAttribute('data-search-url') + '?q=' + encodeURIComponent(search.value.trim()) + '&artist_id=' + encodeURIComponent(dlg.getAttribute('data-artist'));
     try {
       var res = await fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json' }, signal: ctrl.signal });
       var data = null;
       try { data = JSON.parse(await res.text()); } catch (e) { data = null; }
       if (mine !== seq) return;
-      if (!res.ok || !data || data.ok !== true) { note('Search failed: HTTP ' + res.status, 'merge-error'); return; }
+      if (!res.ok || !data || data.ok !== true) { note(earlogT('Search failed: {error}', { error: 'HTTP ' + res.status }), 'merge-error'); return; }
       render(data.results || []);
     } catch (err) {
       if (err && err.name === 'AbortError') return;
-      if (mine === seq) note('Search failed: ' + (err && err.message ? err.message : err), 'merge-error');
+      if (mine === seq) note(earlogT('Search failed: {error}', { error: err && err.message ? err.message : err }), 'merge-error');
     }
   }
 
@@ -135,14 +135,14 @@
       Array.prototype.forEach.call(list.children, function (n) { n.classList.remove('selected'); n.removeAttribute('aria-selected'); });
     }
     submit.disabled = !m;
-    summary.textContent = m ? 'Assign ' + plural(selected()) + ' to the MusicBrainz release ' + m[0].toLowerCase() + '. It is added to your library with its title, and its cover is fetched.'
-      : (mbidInput.value.trim() !== '' ? 'That does not contain a MusicBrainz release MBID.' : 'Pick the release the selected tracks belong to.');
+    summary.textContent = m ? earlogT('Assign {items} to the MusicBrainz release {mbid}. It is added to your library with its title, and its cover is fetched.', { items: plural(selected()), mbid: m[0].toLowerCase() })
+      : (mbidInput.value.trim() !== '' ? earlogT('That does not contain a MusicBrainz release MBID.') : earlogT('Pick the release the selected tracks belong to.'));
   });
 
   openBtn.addEventListener('click', function () {
     release.value = ''; submit.disabled = true; search.value = ''; mbidInput.value = '';
-    summary.textContent = 'Pick the release the selected tracks belong to.';
-    count.textContent = plural(selected()) + ' selected.';
+    summary.textContent = earlogT('Pick the release the selected tracks belong to.');
+    count.textContent = earlogTn(selected(), '{n} track selected.', '{n} tracks selected.');
     dlg.showModal();
     run();
     search.focus();

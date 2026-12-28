@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\I18n;
 use PDO;
 
 /**
@@ -61,8 +62,8 @@ final class LoginThrottle
         $m = intdiv($seconds, 60);
         $s = $seconds % 60;
         $parts = [];
-        if ($m > 0) $parts[] = $m . ($m === 1 ? ' minute' : ' minutes');
-        if ($s > 0 || $m === 0) $parts[] = $s . ($s === 1 ? ' second' : ' seconds');
+        if ($m > 0) $parts[] = I18n::plural($m, '{n} minute', '{n} minutes');
+        if ($s > 0 || $m === 0) $parts[] = I18n::plural($s, '{n} second', '{n} seconds');
         return implode(' ', $parts);
     }
 

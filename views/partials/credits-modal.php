@@ -8,19 +8,19 @@ $crInitial = array_map(static fn(array $c): array => ['name' => (string)$c['name
 <dialog id="creditsModal" class="merge-modal" data-name="<?= e($originalName) ?>" data-initial="<?= e((string)json_encode($crInitial, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) ?>">
   <form method="post" action="/artist/<?= (int)$aid ?>/credits" class="merge-form">
     <input type="hidden" name="_csrf" value="<?= e(csrf_token()) ?>">
-    <h2 class="merge-title">Credited artists</h2>
-    <p class="muted small-text">List the individual artists this name stands for, for example &ldquo;Pedro Lima E Os Leonenses&rdquo; &rarr; Pedro Lima and Os Leonenses. At least two. Each can get its own MusicBrainz artist (leave the MBID empty to look it up later).</p>
+    <h2 class="merge-title"><?= e(t('Credited artists')) ?></h2>
+    <p class="muted small-text"><?= e(t('List the individual artists this name stands for, for example “Pedro Lima E Os Leonenses” → Pedro Lima and Os Leonenses. At least two. Each can get its own MusicBrainz artist (leave the MBID empty to look it up later).')) ?></p>
     <div class="cr-split">
-      <span class="muted small-text">Fill the list by splitting &ldquo;<?= e($originalName) ?>&rdquo; on a word or sign:</span>
-      <div class="cr-split-row"><input type="text" class="mbid-input cr-sep" placeholder="for example E, and, +" aria-label="Separator"><button type="button" class="button subtle small" data-cr-split>Split</button></div>
+      <span class="muted small-text"><?= e(t('Fill the list by splitting “{name}” on a word or sign:', ['name' => $originalName])) ?></span>
+      <div class="cr-split-row"><input type="text" class="mbid-input cr-sep" placeholder="<?= e(t('for example E, and, +')) ?>" aria-label="<?= e(t('Separator')) ?>"><button type="button" class="button subtle small" data-cr-split><?= e(t('Split')) ?></button></div>
     </div>
     <ul class="cr-list" aria-live="polite"></ul>
     <p class="muted small-text cr-message" hidden></p>
-    <button type="button" class="button subtle small" data-cr-add>Add a credited artist</button>
+    <button type="button" class="button subtle small" data-cr-add><?= e(t('Add a credited artist')) ?></button>
     <div class="merge-actions">
-      <?php if (!empty($credits)): ?><button class="button subtle" type="submit" name="remove" value="1" formnovalidate onclick="return confirm('Remove the credited artists of this artist?');">Remove credited artists</button><?php endif; ?>
-      <button class="button primary" type="submit" data-cr-save disabled>Save</button>
-      <button class="button subtle" type="button" data-cr-cancel>Cancel</button>
+      <?php if (!empty($credits)): ?><button class="button subtle" type="submit" name="remove" value="1" formnovalidate onclick="return confirm(<?= e((string)json_encode(t('Remove the credited artists of this artist?'), JSON_UNESCAPED_UNICODE)) ?>);"><?= e(t('Remove credited artists')) ?></button><?php endif; ?>
+      <button class="button primary" type="submit" data-cr-save disabled><?= e(t('Save')) ?></button>
+      <button class="button subtle" type="button" data-cr-cancel><?= e(t('Cancel')) ?></button>
     </div>
   </form>
 </dialog>
@@ -44,13 +44,13 @@ $crInitial = array_map(static fn(array $c): array => ['name' => (string)$c['name
     var li = document.createElement('li');
     li.className = 'cr-item';
     var n = document.createElement('input');
-    n.type = 'text'; n.name = 'names[]'; n.className = 'mbid-input'; n.placeholder = 'Artist name'; n.maxLength = 255; n.value = name || '';
-    n.setAttribute('aria-label', 'Credited artist name');
+    n.type = 'text'; n.name = 'names[]'; n.className = 'mbid-input'; n.placeholder = earlogT('Artist name'); n.maxLength = 255; n.value = name || '';
+    n.setAttribute('aria-label', earlogT('Credited artist name'));
     var m = document.createElement('input');
-    m.type = 'text'; m.name = 'mbids[]'; m.className = 'mbid-input'; m.placeholder = 'MBID or MusicBrainz link (optional)'; m.value = mbid || '';
-    m.setAttribute('aria-label', 'MusicBrainz artist MBID or link');
+    m.type = 'text'; m.name = 'mbids[]'; m.className = 'mbid-input'; m.placeholder = earlogT('MBID or MusicBrainz link (optional)'); m.value = mbid || '';
+    m.setAttribute('aria-label', earlogT('MusicBrainz artist MBID or link'));
     var r = document.createElement('button');
-    r.type = 'button'; r.className = 'button subtle small'; r.textContent = 'Remove';
+    r.type = 'button'; r.className = 'button subtle small'; r.textContent = earlogT('Remove');
     r.addEventListener('click', function () { li.remove(); refresh(); });
     n.addEventListener('input', refresh);
     li.appendChild(n); li.appendChild(m); li.appendChild(r);
@@ -68,11 +68,11 @@ $crInitial = array_map(static fn(array $c): array => ['name' => (string)$c['name
   dlg.querySelector('[data-cr-split]').addEventListener('click', function () {
     var word = sep.value.trim();
     message.hidden = true;
-    if (!word) { message.textContent = 'Type the word or sign to split on.'; message.hidden = false; return; }
+    if (!word) { message.textContent = earlogT('Type the word or sign to split on.'); message.hidden = false; return; }
     // A word splits only between spaces ("E" in "Pedro Lima E Os Leonenses"); a sign splits anywhere.
     var re = /^[A-Za-z0-9\u00C0-\u024F]+$/.test(word) ? new RegExp('\\s+' + escapeRe(word) + '\\s+', 'i') : new RegExp('\\s*' + escapeRe(word) + '\\s*', 'i');
     var parts = fullName.split(re).map(function (p) { return p.trim(); }).filter(Boolean);
-    if (parts.length < 2) { message.textContent = '\u201C' + word + '\u201D does not split this name into two or more artists.'; message.hidden = false; return; }
+    if (parts.length < 2) { message.textContent = earlogT('\u201C{word}\u201D does not split this name into two or more artists.', { word: word }); message.hidden = false; return; }
     setRows(parts.map(function (p) { return { name: p, mbid: '' }; }));
   });
   dlg.querySelector('[data-cr-add]').addEventListener('click', function () { addRow('', ''); });

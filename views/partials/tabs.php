@@ -9,7 +9,7 @@ $tabHref = static function (string $href): string {
     return purl($parts[0]) . (isset($parts[1]) ? '?' . $parts[1] : '');
 };
 ?>
-<nav class="tabs" aria-label="<?= e($tabsLabel ?? 'Sections') ?>">
+<nav class="tabs" aria-label="<?= e($tabsLabel ?? t('Sections')) ?>">
   <?php foreach ($tabItems as $key => [$href, $label]): ?>
     <a class="tab tab-<?= e($key) ?><?= $key === $activeTab ? ' is-active' : '' ?>" href="<?= e($tabHref($href)) ?>"<?= $key === $activeTab ? ' aria-current="page"' : '' ?>><?= e($label) ?></a>
   <?php endforeach; ?>

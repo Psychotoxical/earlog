@@ -10,29 +10,29 @@
   <form method="post" action="/history/move-listens" class="merge-form">
     <input type="hidden" name="_csrf" value="<?= e(csrf_token()) ?>">
     <div data-ml-injected hidden></div>
-    <h2 class="merge-title">Move listens to another release</h2>
+    <h2 class="merge-title"><?= e(t('Move listens to another release')) ?></h2>
     <p class="muted small-text" data-ml-count></p>
-    <p class="muted small-text">For listens filed under the wrong release: a song heard from a compilation, a single or another edition. Each listen keeps its artist and joins the track of the same name on the release you pick. Only these listens move: later scrobbles go where they always went. You can undo the move in Settings › Merges.</p>
+    <p class="muted small-text"><?= e(t('For listens filed under the wrong release: a song heard from a compilation, a single or another edition. Each listen keeps its artist and joins the track of the same name on the release you pick. Only these listens move: later scrobbles go where they always went. You can undo the move in Settings › Merges.')) ?></p>
     <div class="am-modes">
-      <label><input type="radio" name="dest" value="existing" checked> <span>A release of my library</span></label>
-      <label><input type="radio" name="dest" value="new"> <span>A new release with its own page</span></label>
+      <label><input type="radio" name="dest" value="existing" checked> <span><?= e(t('A release of my library')) ?></span></label>
+      <label><input type="radio" name="dest" value="new"> <span><?= e(t('A new release with its own page')) ?></span></label>
     </div>
     <div data-ml-existing>
-      <input class="merge-search" type="search" placeholder="Search your releases…" autocomplete="off" aria-label="Search releases">
+      <input class="merge-search" type="search" placeholder="<?= e(t('Search your releases…')) ?>" autocomplete="off" aria-label="<?= e(t('Search releases')) ?>">
       <ul class="merge-results" aria-live="polite"></ul>
       <input type="hidden" name="dest_release_id" value="">
     </div>
     <div data-ml-new hidden class="move-new">
-      <label class="muted small-text" for="moveListensTitle">Title</label>
+      <label class="muted small-text" for="moveListensTitle"><?= e(t('Title')) ?></label>
       <input id="moveListensTitle" name="new_title" class="mbid-input" value="" maxlength="255">
-      <label class="muted small-text" for="moveListensMbid">MusicBrainz release MBID or link (optional)</label>
+      <label class="muted small-text" for="moveListensMbid"><?= e(t('MusicBrainz release MBID or link (optional)')) ?></label>
       <input id="moveListensMbid" name="new_mbid" class="mbid-input" placeholder="https://musicbrainz.org/release/…" autocomplete="off">
-      <p class="muted small-text">The new release belongs to the artist of the listens. A release MBID that already exists here with that title moves the listens to that release.</p>
+      <p class="muted small-text"><?= e(t('The new release belongs to the artist of the listens. A release MBID that already exists here with that title moves the listens to that release.')) ?></p>
     </div>
     <div class="merge-summary" aria-live="polite"></div>
     <div class="merge-actions">
-      <button class="button primary" type="submit" disabled>Move</button>
-      <button class="button subtle" type="button" data-ml-cancel>Cancel</button>
+      <button class="button primary" type="submit" disabled><?= e(t('Move')) ?></button>
+      <button class="button subtle" type="button" data-ml-cancel><?= e(t('Cancel')) ?></button>
     </div>
   </form>
 </dialog>
@@ -55,7 +55,6 @@
   var countBox = dlg.querySelector('[data-ml-count]');
   var chosen = null, timer = null, ctrl = null, seq = 0, artistId = 0;
 
-  function plural(n) { return n + (n === 1 ? ' listen' : ' listens'); }
   function mode() { return dlg.querySelector('input[name=dest]:checked').value; }
   function update() {
     var isNew = mode() === 'new';
@@ -63,8 +62,8 @@
     newBox.hidden = !isNew;
     submit.disabled = isNew ? newTitle.value.trim() === '' : !chosen;
     summary.textContent = isNew
-      ? (newTitle.value.trim() === '' ? 'Enter a title for the new release.' : (newMbid.value.trim() ? 'The listens move to the release with this MBID (created if it does not exist yet).' : 'A new release is created for the listens (no MBID yet).'))
-      : (chosen ? 'Move to \u201C' + chosen.label + '\u201D' + (chosen.sub ? ' (' + chosen.sub + ')' : '') + '.' : 'Pick the release to move the listens to.');
+      ? earlogT(newTitle.value.trim() === '' ? 'Enter a title for the new release.' : (newMbid.value.trim() ? 'The listens move to the release with this MBID (created if it does not exist yet).' : 'A new release is created for the listens (no MBID yet).'))
+      : (chosen ? earlogT(chosen.sub ? 'Move to \u201C{title}\u201D ({sub}).' : 'Move to \u201C{title}\u201D.', { title: chosen.label, sub: chosen.sub }) : earlogT('Pick the release to move the listens to.'));
   }
   function note(text, cls) {
     results.textContent = '';
@@ -82,7 +81,7 @@
   }
   function render(found) {
     results.textContent = '';
-    if (!found.length) { note('No matching release in your library.', 'merge-empty'); return; }
+    if (!found.length) { note(earlogT('No matching release in your library.'), 'merge-empty'); return; }
     found.forEach(function (item) {
       var li = document.createElement('li');
       li.className = 'merge-result';
@@ -103,7 +102,7 @@
       var name = document.createElement('strong');
       name.textContent = item.label;
       var meta = document.createElement('span');
-      meta.textContent = (item.sub ? item.sub + ' \u00B7 ' : '') + Number(item.plays).toLocaleString() + (Number(item.plays) === 1 ? ' play' : ' plays');
+      meta.textContent = (item.sub ? item.sub + ' \u00B7 ' : '') + earlogTn(Number(item.plays), '{n} play', '{n} plays');
       text.appendChild(name); text.appendChild(meta);
       li.appendChild(art); li.appendChild(text);
       li.addEventListener('click', function () { pick(item, li); });
@@ -116,7 +115,7 @@
     var mine = ++seq;
     if (ctrl) ctrl.abort();
     ctrl = new AbortController();
-    note('Searching\u2026', 'merge-empty');
+    note(earlogT('Searching\u2026'), 'merge-empty');
     try {
       // The releases of the listens' artist come first, so an empty search already shows them.
       var url = dlg.getAttribute('data-search-url') + '?q=' + encodeURIComponent(search.value.trim()) + (artistId > 0 ? '&artist_id=' + artistId : '');
@@ -124,11 +123,11 @@
       var data = null;
       try { data = JSON.parse(await res.text()); } catch (e) { data = null; }
       if (mine !== seq) return;
-      if (!res.ok || !data || data.ok !== true) { note('Search failed: HTTP ' + res.status, 'merge-error'); return; }
+      if (!res.ok || !data || data.ok !== true) { note(earlogT('Search failed: {error}', { error: 'HTTP ' + res.status }), 'merge-error'); return; }
       render(data.results || []);
     } catch (err) {
       if (err && err.name === 'AbortError') return;
-      if (mine === seq) note('Search failed: ' + (err && err.message ? err.message : err), 'merge-error');
+      if (mine === seq) note(earlogT('Search failed: {error}', { error: err && err.message ? err.message : err }), 'merge-error');
     }
   }
 
@@ -152,7 +151,7 @@
       injected.appendChild(i);
     });
     artistId = Number(boxes[0].getAttribute('data-artist-id')) || 0;
-    countBox.textContent = plural(boxes.length) + ' selected.';
+    countBox.textContent = earlogTn(boxes.length, '{n} listen selected.', '{n} listens selected.');
     chosen = null; destId.value = ''; search.value = ''; newMbid.value = ''; newTitle.value = '';
     dlg.querySelector('input[name=dest][value=existing]').checked = true;
     update();

@@ -445,6 +445,12 @@ only says how many (*99 releases merged into this ›*) and links to its group i
   next login.
 - Settings page in tabs: profile visibility and the link to your profile, change your user name, email and password (each asks for
   the current password), connection details with copy buttons, relay, workers, import and deletion of your scrobbles.
+- **Language:** English, French, and any language whose file is in `app/lang/` (see [Translating Earlog](#translating-earlog)).
+  **Settings › Account › Language** stores the choice (`users.language`; empty means Automatic, the browser's `Accept-Language`,
+  else English); visitors of a profile get their own browser's language. Every page is translated, with the messages of its forms
+  and actions and the texts its scripts write (the Nerd corner's charts, the artist race, the Metadata jobs); the help pages
+  (`docs/`), the API, the command-line scripts, the lines the Metadata jobs write in their logs and the error texts of the services
+  (a failed merge, a refused download…) are in English. Cached results are kept per language and rebuilt when its file changes.
 - **Theme:** every colour and corner radius is a CSS variable in the `:root` block at the top of `public/assets/app.css`; the
   stylesheet itself has no hard-coded colour. **Settings › Theme** lets each account change them: one row per variable (grouped:
   surfaces, text, accent, notices, jobs and badges, corners) with a short note on what it paints, a colour picker (plus an opacity
@@ -830,6 +836,7 @@ The scripts in `scripts/` are meant for the command line and live outside the we
 | `export-history.php` | `php scripts/export-history.php <username> [output.zip] [--earlog [--no-pictures]]` writes the account's history to a ListenBrainz export, exactly like **Export for another platform**; with `--earlog`, the whole account, like **Export for another Earlog** (`--no-pictures` leaves out the downloaded covers and artist pictures). See [Exporting your history](#exporting-your-history). With `output.zip`, copies the file there; without it, the file stays in `storage/exports/`, where Settings offers it for download for 24 hours. | Any time; a few seconds per 100k listens. |
 | `import-history.php` | `php scripts/import-history.php <username> --source=listenbrainz\|lastfm\|spotify\|maloja\|koito\|rockbox\|earlog [file \| folder ...] [--dry-run] [--window=60] [--no-dedupe]` streams the exports of one source into an account, exactly like the **Import** button (see [Importing your history](#importing-your-history)). Without a file, reads the files of that source in the `import` folder. `--dry-run` prints the counts and writes nothing; `--window` sets the seconds within which the same track title counts as already there. | For big histories (400k+ listens: a few minutes, no web time-out). Nothing to backfill afterwards; then run the three lookup workers. |
 | `backup.php` | `php scripts/backup.php [folder] [--keep=N]` writes a consistent, checked copy of the database to `storage/backups/` (or the folder given), safe while the server runs; `--keep=N` keeps the N newest copies it made. See [Backing up and updating](#backing-up-and-updating). | Every night, and before every update. |
+| `translations.php` | `php scripts/translations.php` shows how far each language is; `php scripts/translations.php <code>` what one lacks; `new <code> <name> <locale>` writes a new language's file, `update <code>` adds the texts the code gained since. See [Translating Earlog](#translating-earlog). | When starting or updating a translation. |
 | `reset-password.php` | `php scripts/reset-password.php <username or email>` sets a new random password for an account whose password is lost and prints it (with Docker: `docker compose exec -u www-data earlog php scripts/reset-password.php <username>`). The account's failed sign-ins are cleared; its API token does not change. Sign in with it, then choose your own in Settings › Account. | When a password is forgotten. |
 | `generate-app-key.php` | Prints a new random encryption key for the relay (needs `sodium`). | Once, before enabling the relay. |
 
@@ -1054,6 +1061,46 @@ Artists, releases, tracks, covers and metadata caches are shared with other acco
 
 ---
 
+## Translating Earlog
+
+**A language is one file**, `app/lang/<code>.php` (`fr.php`): an array of English text => translated text. As soon as the file is
+there, the language is in **Settings › Account › Language** and the browsers that ask for it get it. A text set to `null`, or not in
+the file, shows in English, so a language can go online half done.
+
+- **Start a language:** `php scripts/translations.php new de Deutsch de-DE` writes `app/lang/de.php` with every text of the pages
+  set to `null`, grouped by the file they come from, and notes at its top for the translator. Translating is replacing each `null`.
+- **See where each language is:** `php scripts/translations.php` (texts translated, missing, problems); `php scripts/translations.php
+  de` lists what German lacks, its problems and the texts the code no longer has.
+- **When the code gains texts:** `php scripts/translations.php update de` adds them to `de.php`, set to `null`.
+- **Check a file:** `php tests/run.php I18n`. It fails on a `{placeholder}` the English does not have (it would show as it is) or one
+  left out (only a singular may leave out `{n}`), a bad `@language` entry, and texts the code no longer has. French must have every
+  text.
+
+What a language file holds:
+
+- `'@language' => ['name' => 'Deutsch', 'locale' => 'de-DE', 'plural' => 'one', 'decimal' => ',', 'thousands' => '.', 'day1' => '1']`:
+  its own name for the menu, its locale for the scripts (dates and numbers they write), its plural rule (`one`: only 1 takes the
+  singular, as in English and German; `zero-one`: 0 and 1 do, as in French), its decimal mark and thousands separator, and how the
+  first day of a month is written (French `1er`).
+- `'@names'`: the 12 short and full month names and the 7 short and full day names (Monday first).
+- `'@date:<format>'`: the language's order for a date format of the code (PHP `date()` letters): `'@date:M j, Y' => 'j M Y'`.
+- The texts. `'{n} listen'` / `'{n} listens'` are the singular and the plural of one count. A text whose English says "your" can
+  give three wordings: `['own' => …, 'other' => … {name} …, 'solo' => …]`, for your own pages, someone else's profile and a server with a
+  single profile. `'Cancel|undo merge'`: the part after "|" says where the text is used, to translate it there apart from the same
+  English elsewhere.
+
+Plurals have two forms (singular, plural): enough for English, French, German, Spanish, Italian, Dutch, Portuguese and the like;
+languages with more forms (Polish, Russian, Czech…) would need a third one in `I18n::plural()`.
+
+In the code, the English text is the key: `t('Overview')`, `tn($n, '{n} listen', '{n} listens')`, `th()` (a sentence with markup
+in it: `th('Run {cmd}', ['cmd' => '<code>…</code>'])`), `thn()` (the same with a plural), `your_t()` (the three wordings), `num()`,
+`ldate()` (helpers.php, over `App\I18n`). Scripts write with `earlogT()` / `earlogTn()` and `earlogNum()`, which the layout defines in
+the page head with `window.earlogText` (the translations of the texts listed in `app/lang/scripts.php`, the same list for every
+language) and `window.earlogLang` (locale and plural rule). Words the stylesheet writes ("Last played", the colon after "Edit")
+come from `--t-*` variables the layout sets. A sentence that changes with the kind (artist, release, track) is written out once per
+kind, so a language can make its words agree; a text picked through a variable is written `t_key('…')` where it is listed.
+`App\I18nKeys` finds every text in the code (`t()` and the others in `app/`, `views/` and `public/index.php`, `earlogT()` in the
+scripts) for the test and `scripts/translations.php`.
 ## Project layout
 
 ```
@@ -1063,7 +1110,10 @@ earlog/
 │   ├── bootstrap.php    session, autoloading, database
 │   ├── Config.php       environment settings (EARLOG_*), version and database path
 │   ├── SessionFiles.php sign-in sessions, written as files in storage/sessions/
-│   ├── helpers.php      escaping, CSRF, sessions, page rendering, profile URLs (purl, can_edit)
+│   ├── helpers.php      escaping, CSRF, sessions, page rendering, profile URLs (purl, can_edit), translation (t, tn)
+│   ├── I18n.php         the language of a request, translated texts, plurals, numbers and dates
+│   ├── I18nKeys.php     every text of the code, for the translation test and scripts/translations.php
+│   ├── lang/            translations, one file per language (fr.php), and scripts.php (the texts the scripts write)
 │   ├── workers.php      MusicBrainz / artwork workers shared by web and scripts
 │   ├── Database/        SQLite connection and migrations
 │   └── Services/        AccountExport, AccountImport, ArtistCredits, Artwork, HistoryExport, HistoryImport, Library, LoginThrottle, Merger, MergeUndo, Search, SecretBox, Timeline, UserNames
@@ -1080,7 +1130,7 @@ earlog/
 ```
 
 ### Main tables
-`users` (with `public` and `theme`), `username_history`, `login_failures`, `listens`, `playing_now`, `artists`, `releases`, `tracks`, `merge_rules`, `merge_log`, `listen_moves`, `listen_move_items`, `history_imports`, `deleted_listens`, `artist_credits`, `user_names`, `user_various_releases`, `release_cache`,
+`users` (with `public`, `theme` and `language`), `username_history`, `login_failures`, `listens`, `playing_now`, `artists`, `releases`, `tracks`, `merge_rules`, `merge_log`, `listen_moves`, `listen_move_items`, `history_imports`, `deleted_listens`, `artist_credits`, `user_names`, `user_various_releases`, `release_cache`,
 `release_artwork`, `metadata_jobs`, `relay_settings`, `relay_jobs`, and the candidate and lookup caches
 (`artist_candidates`, `artist_credit_candidates`, `release_candidates`, `release_lookup_cache`).
 The schema is created and upgraded automatically.
@@ -1103,6 +1153,9 @@ No dependencies: the runner is a single file. The tests never open your data: th
 - **The library** (`LibraryTest.php`): MBIDs first, names in another case, exact names for edits, merges.
 - **Sign-in** (`AuthTest.php`): sign-in limits, registration, the one-profile mode, the sign-in address, passwords.
 - **Exports** (`ExportTest.php`): ZIP files, and an account moved to an empty server and imported twice.
+- **Translation** (`I18nTest.php`): the browser's language, French plurals, numbers and dates, the "your" wordings, and a
+  French entry for every text of the pages and of the scripts in `public/assets/`, the list of the scripts' texts, and every language
+  file (its settings, its placeholders, no texts the code no longer has).
 
 To add a format or fix an import bug, put a small example file in `tests/fixtures/` and a test next to the others: a file the
 importer misreads is the most useful bug report. On GitHub the tests run on every push, with PHP 8.2 to 8.4

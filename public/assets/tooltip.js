@@ -10,6 +10,7 @@
   var current = null;
   // The hour/day/month bar charts (.vbar-area) have a pure CSS tooltip of their own.
   var SEL = '[data-tip]:not(.vbar-area)';
+  // The texts are in the page's language: earlogT() / earlogTn() (layout.php).
 
   function build() {
     tip = document.createElement('div');
@@ -47,10 +48,10 @@
     var n = el.getAttribute('data-n');
     if (n !== null) {
       var v = Number(n);
-      body.appendChild(line('tip-count', v.toLocaleString('en-US') + (v === 1 ? ' listen' : ' listens')));
+      body.appendChild(line('tip-count', earlogTn(v, '{n} listen', '{n} listens')));
     }
     var ms = el.getAttribute('data-tip-milestone');
-    if (ms) body.appendChild(line('tip-milestone', 'Milestone ' + ms));
+    if (ms) body.appendChild(line('tip-milestone', earlogT('Milestone {n}', { n: ms })));
     var extra = el.getAttribute('data-tip-extra');
     if (extra) body.appendChild(line('tip-extra', extra));
     tip.appendChild(body);
