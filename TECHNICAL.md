@@ -868,7 +868,8 @@ schtasks /create /sc minute /mo 1 /tn "Earlog relay" /tr "C:\php\php.exe C:\earl
 
 **Release jobs** (`metadata_jobs`) fetch the MusicBrainz data and cover of one release MBID.
 - Created when a scrobble or an import carries a release MBID, and when a release MBID is stored for a release.
-- `pending` → `done`. A failed attempt is retried after **15 minutes**; after **5 attempts** the job is `failed`.
+- `pending` → `done`. A failed attempt is retried after **15 minutes**; after **5 attempts** the job is `failed`. A MusicBrainz request
+  may take 25 seconds, 20 of them to connect: when loaded, MusicBrainz can take over 10 seconds for the TLS handshake alone.
 - An invalid MBID or a MusicBrainz 404/400 makes the job `failed` immediately (retrying cannot help).
 - No cover in the Cover Art Archive (404) is not an error: the job is `done` without artwork. Other cover errors count as a failed attempt.
 - The result is stored in `release_cache`. The cover is downloaded large (`front-1200`) and kept in
@@ -914,8 +915,8 @@ schtasks /create /sc minute /mo 1 /tn "Earlog relay" /tr "C:\php\php.exe C:\earl
   the joining word are ignored: "A & B" equals "B and A"). Reissues and editions often share a title, so several matches
   go to the **pick list** instead: up to 5 releases with date, country, format, track count and status.
 - Accepting a match stores the MBID and answers at once; the release's details and cover are fetched right after, in the background,
-  as soon as no other MusicBrainz job request is running. A line under the release's MBID shows how it stands (fetching, a failed
-  attempt and when it is retried, or given up after 5 attempts), and the page reloads by itself once the cover and details are in. **Refresh** on a release waits for a running job's current request
+  as soon as no other MusicBrainz job request is running. A line under the release's MBID shows how it stands (fetching, also while a failed
+  attempt waits for its retry; the error only once it is given up after 5 attempts), and the page reloads by itself once the cover and details are in. **Refresh** on a release waits for a running job's current request
   (about 12 seconds at most) instead of calling MusicBrainz alongside it.
 
 **Where to review.** Items waiting for a decision are listed in the **To review** tab of the Releases or Artists section in Settings › Metadata and show a *MusicBrainz matches* panel

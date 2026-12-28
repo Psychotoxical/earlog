@@ -443,7 +443,6 @@ return [
     '{author} on Wikimedia Commons' => '{author} sur Wikimedia Commons',
     'unknown error' => 'erreur inconnue',
     'Details and cover could not be fetched from MusicBrainz (5 attempts): {error}. Use Refresh to try again.' => "Les détails et la pochette n'ont pas pu être récupérés sur MusicBrainz (5 essais){$nb}: {error}. Utilisez Mettre à jour pour réessayer.",
-    'Fetching details and cover failed (attempt {n}/5): {error}. It is tried again after {time}, or now with Refresh.' => "La récupération des détails et de la pochette a échoué (essai {n}/5){$nb}: {error}. Nouvel essai après {time}, ou tout de suite avec Mettre à jour.",
     'Fetching details and cover from MusicBrainz… The page updates when they arrive.' => 'Récupération des détails et de la pochette sur MusicBrainz… La page se met à jour à leur arrivée.',
     // the zoom window of covers and pictures (app.js)
     'Picture' => 'Photo',

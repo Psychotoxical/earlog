@@ -184,7 +184,7 @@ document.querySelectorAll('[data-scroll-end]').forEach((el) => {
         if (data.status !== 'pending') return;   // failed: nothing more will happen by itself
       }
     } catch (e) { /* try again later */ }
-    var busy = !!box.querySelector('.is-busy');
+    var busy = !!box.querySelector('.is-busy:not(.is-waiting)');   // is-waiting: a retry is scheduled, minutes away
     if (Date.now() - started < 30 * 60 * 1000) setTimeout(check, busy ? 4000 : 30000);
   }
   setTimeout(check, 3000);

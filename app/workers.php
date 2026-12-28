@@ -20,6 +20,8 @@ define('WIKIMEDIA_USER_AGENT', 'Earlog/' . \App\Config::VERSION . ' ( ' . (\App\
 const BATCH_TIME_BUDGET = 12.0;    // seconds after which a request stops starting new work
 const BATCH_HARD_DEADLINE = 25.0;  // no single HTTP call is allowed to run past this (keeps us inside host limits)
 const MB_MIN_INTERVAL = 1.05;      // seconds between the STARTS of two MusicBrainz requests
+const MB_TIMEOUT = 25;             // seconds a MusicBrainz request may take in all (still cut at the hard deadline)
+const MB_CONNECT_TIMEOUT = 20;     // of which to connect: a loaded MusicBrainz can take 10 s or more for its TLS handshake
 const MB_SHED_RETRIES = 5;         // extra attempts of the same request after a 503 (MusicBrainz shedding load), ~1 s apart
 const METADATA_BATCH_MAX = 8;      // max releases per request
 const ARTIST_BATCH_MAX = 12;       // max artists per request
@@ -51,9 +53,10 @@ function batch_timeout(int $want): array {
     return [$t, $t < $want];
 }
 
-function batch_curl_opts(int $timeout, bool $follow): array {
+/** $connect: seconds to open the connection, its TLS handshake included (MusicBrainz, when loaded, can take 10 s or more for it). */
+function batch_curl_opts(int $timeout, bool $follow, int $connect = 8): array {
     return [
-        CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => min(8, $timeout), CURLOPT_TIMEOUT => $timeout,
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => min($connect, $timeout), CURLOPT_TIMEOUT => $timeout,
         CURLOPT_USERAGENT => MB_USER_AGENT, CURLOPT_FOLLOWLOCATION => $follow, CURLOPT_MAXREDIRS => 4,
         CURLOPT_ENCODING => '',   // accept gzip/deflate
     ];
@@ -67,11 +70,11 @@ function batch_curl_result(CurlHandle $ch, string|bool $body): array {
 }
 
 /** Single GET. Pass $reuse to keep the connection alive between calls. Throws UpstreamThrottled / DeadlineReached. */
-function batch_http_get(string $url, int $timeout = 15, bool $follow = false, ?CurlHandle $reuse = null): array {
+function batch_http_get(string $url, int $timeout = 15, bool $follow = false, ?CurlHandle $reuse = null, int $connect = 8): array {
     [$t, $clamped] = batch_timeout($timeout);
     $ch = $reuse ?? curl_init();
     if ($reuse !== null) curl_reset($ch);
-    curl_setopt_array($ch, [CURLOPT_URL => $url] + batch_curl_opts($t, $follow));
+    curl_setopt_array($ch, [CURLOPT_URL => $url] + batch_curl_opts($t, $follow, $connect));
     if (preg_match('#^https://([a-z0-9-]+\.)*(wikidata|wikimedia)\.org/#i', $url) === 1) curl_setopt($ch, CURLOPT_USERAGENT, WIKIMEDIA_USER_AGENT);
     $r = batch_curl_result($ch, curl_exec($ch));
     if ($r['status'] === 429 || $r['status'] === 503) {
@@ -113,7 +116,7 @@ function mb_get(string $url): array {
         $lastStart = microtime(true);
         batch_lock_save(['last' => $lastStart]);
         try {
-            return batch_http_get($url, 15, true, $ch);
+            return batch_http_get($url, MB_TIMEOUT, true, $ch, MB_CONNECT_TIMEOUT);
         } catch (UpstreamThrottled $e) {
             if ($attempt >= MB_SHED_RETRIES + 1 || !str_contains($e->getMessage(), 'HTTP 503')
                 || batch_limits()['hard'] - batch_elapsed() < 6.0) throw $e;
@@ -2710,7 +2713,10 @@ function release_metadata_job(PDO $db, string $mbid): ?array {
     return $row;
 }
 
-/** The line under a release's MBID that says where the fetch of its details and cover stands ('' once it is done). */
+/**
+ * The line under a release's MBID that says where the fetch of its details and cover stands ('' once it is done). A failed attempt
+ * that will be tried again shows as under way (is-waiting: the page asks less often meanwhile); the error shows once all 5 failed.
+ */
 function release_metadata_line(?array $job): string {
     if ($job === null || $job['status'] === 'done') return '';
     $error = trim((string)($job['last_error'] ?? ''));
@@ -2718,11 +2724,8 @@ function release_metadata_line(?array $job): string {
     if ($job['status'] === 'failed') {
         return '<p class="meta-status is-error">' . e(t('Details and cover could not be fetched from MusicBrainz (5 attempts): {error}. Use Refresh to try again.', ['error' => $error !== '' ? $error : t('unknown error')])) . '</p>';
     }
-    if ($attempts > 0 && (int)$job['available_at'] > time()) {
-        return '<p class="meta-status is-warn">' . e(t('Fetching details and cover failed (attempt {n}/5): {error}. It is tried again after {time}, or now with Refresh.',
-            ['n' => $attempts, 'error' => $error !== '' ? $error : t('unknown error'), 'time' => date('H:i', (int)$job['available_at'])])) . '</p>';
-    }
-    return '<p class="meta-status is-busy"><span class="meta-spinner" aria-hidden="true"></span>' . e(t('Fetching details and cover from MusicBrainz… The page updates when they arrive.')) . '</p>';
+    $waiting = $attempts > 0 && (int)$job['available_at'] > time();
+    return '<p class="meta-status is-busy' . ($waiting ? ' is-waiting' : '') . '"><span class="meta-spinner" aria-hidden="true"></span>' . e(t('Fetching details and cover from MusicBrainz… The page updates when they arrive.')) . '</p>';
 }
 /**
  * The release with this MusicBrainz MBID, for assigning tracks to it: the one already known, else a new release read from
