@@ -332,12 +332,14 @@ final class Timeline
     /**
      * The most played artists / releases / tracks of a period, one row per item. Counting is done on ids (answered from an index
      * without reading listen rows); only the few winners are then read for their names and cover MBID. Items scrobbled without an id
-     * (nothing resolved them) are grouped by name and merged into the ranking.
+     * (nothing resolved them) are grouped by name and merged into the ranking. $sort (My Library's Sort menu, see SORTS): most
+     * played first (the default), fewest, by name (A–Z, Z–A: the account's own name for the item, else its name) or by last listen.
      *
      * @return list<array<string,mixed>> name, artist_name, artist_id, release_id, release_name, track_id, metadata_json, plays, last_played
      */
-    public static function topRows(PDO $db, int $uid, int $from, int $to, string $kind, int $limit, int $offset = 0): array
+    public static function topRows(PDO $db, int $uid, int $from, int $to, string $kind, int $limit, int $offset = 0, string $sort = 'plays'): array
     {
+        $sort = isset(self::SORTS[$sort]) ? $sort : 'plays';
         $want = $limit;
         $limit += $offset;   // the ranking is cut after merging with unresolved items, so each source supplies offset + limit rows
         $idCol = ['artist' => 'artist_id', 'release' => 'release_id', 'track' => 'track_id'][$kind];
@@ -350,11 +352,22 @@ final class Timeline
         // period (seconds for all time). Short periods (a day, a month, a year) keep its own choice, the fastest there.
         $byItem = ['artist' => 'idx_listens_user_artist_time', 'release' => 'idx_listens_user_release', 'track' => 'idx_listens_user_track_time'][$kind];
         $hint = $to - $from > 2 * 366 * 86400 ? ' INDEXED BY ' . $byItem : '';
-        $q = $db->prepare("SELECT {$idCol} AS id, COUNT(*) AS plays, MAX(listened_at) AS last_played FROM listens{$hint} WHERE {$range} AND {$idCol} IS NOT NULL GROUP BY {$idCol} ORDER BY plays DESC, id LIMIT " . $limit);
-        $q->execute($args);
+        $order = ['plays' => 'plays DESC', 'fewest' => 'plays ASC', 'az' => 'skey ASC', 'za' => 'skey DESC',
+            'recent' => 'last_played DESC', 'oldest' => 'last_played ASC'][$sort];
+        $grouped = "SELECT {$idCol} AS id, COUNT(*) AS plays, MAX(listened_at) AS last_played FROM listens{$hint} WHERE {$range} AND {$idCol} IS NOT NULL GROUP BY {$idCol}";
+        if ($sort === 'az' || $sort === 'za') {
+            // by name: the name the account gave the item (Edit name), else the item's own; counted first, then joined
+            [$table, $col] = ['artist' => ['artists', 'name'], 'release' => ['releases', 'title'], 'track' => ['tracks', 'name']][$kind];
+            $q = $db->prepare("SELECT g.id, g.plays, g.last_played, sort_key(COALESCE(un.name, e.{$col}, '')) AS skey FROM ({$grouped}) g JOIN {$table} e ON e.id = g.id
+                               LEFT JOIN user_names un ON un.user_id = ? AND un.kind = ? AND un.entity_id = g.id ORDER BY {$order}, g.id LIMIT " . $limit);
+            $q->execute([...$args, $uid, $kind]);
+        } else {
+            $q = $db->prepare("{$grouped} ORDER BY {$order}, id LIMIT " . $limit);
+            $q->execute($args);
+        }
         $cands = [];
         foreach ($q->fetchAll() as $r) {
-            $cands[] = ['id' => (int)$r['id'], 'name' => null, 'plays' => (int)$r['plays'], 'last' => (int)$r['last_played']];
+            $cands[] = ['id' => (int)$r['id'], 'name' => null, 'skey' => (string)($r['skey'] ?? ''), 'plays' => (int)$r['plays'], 'last' => (int)$r['last_played']];
         }
 
         // Unresolved items: only looked at when there are some (an index seek tells).
@@ -362,14 +375,23 @@ final class Timeline
         $q->execute($args);
         if ($q->fetchColumn() !== false) {
             $extra = $kind === 'release' ? " AND release_name IS NOT NULL AND release_name <> ''" : '';
-            $q = $db->prepare("SELECT {$nameCol} AS name, COUNT(*) AS plays, MAX(listened_at) AS last_played FROM listens WHERE {$range} AND {$idCol} IS NULL{$extra} GROUP BY {$nameCol} ORDER BY plays DESC LIMIT " . $limit);
+            $q = $db->prepare("SELECT {$nameCol} AS name, sort_key({$nameCol}) AS skey, COUNT(*) AS plays, MAX(listened_at) AS last_played FROM listens WHERE {$range} AND {$idCol} IS NULL{$extra} GROUP BY {$nameCol} ORDER BY {$order} LIMIT " . $limit);
             $q->execute($args);
             foreach ($q->fetchAll() as $r) {
-                $cands[] = ['id' => null, 'name' => (string)$r['name'], 'plays' => (int)$r['plays'], 'last' => (int)$r['last_played']];
+                $cands[] = ['id' => null, 'name' => (string)$r['name'], 'skey' => (string)$r['skey'], 'plays' => (int)$r['plays'], 'last' => (int)$r['last_played']];
             }
         }
 
-        usort($cands, static fn(array $a, array $b): int => ($b['plays'] <=> $a['plays']) ?: strcmp((string)($a['name'] ?? ''), (string)($b['name'] ?? '')));
+        $byName = static fn(array $a, array $b): int => strcmp($a['skey'], $b['skey']);   // Database::sortKey(), as in SQL
+        $tie = static fn(array $a, array $b): int => strcmp((string)($a['name'] ?? ''), (string)($b['name'] ?? '')) ?: (($a['id'] ?? 0) <=> ($b['id'] ?? 0));
+        usort($cands, match ($sort) {
+            'plays' => static fn(array $a, array $b): int => ($b['plays'] <=> $a['plays']) ?: $tie($a, $b),
+            'fewest' => static fn(array $a, array $b): int => ($a['plays'] <=> $b['plays']) ?: $tie($a, $b),
+            'az' => static fn(array $a, array $b): int => $byName($a, $b) ?: $tie($a, $b),
+            'za' => static fn(array $a, array $b): int => $byName($b, $a) ?: $tie($a, $b),
+            'recent' => static fn(array $a, array $b): int => ($b['last'] <=> $a['last']) ?: $tie($a, $b),
+            'oldest' => static fn(array $a, array $b): int => ($a['last'] <=> $b['last']) ?: $tie($a, $b),
+        });
         $cands = array_slice($cands, $offset, $want);
 
         $cols = 'artist_name, release_name, track_name, artist_id, release_id, track_id, metadata_json';
@@ -394,6 +416,9 @@ final class Timeline
 
         return $out;
     }
+
+    /** My Library's sort orders: key => label (English; I18n::text() for the page). "Most recent" and "Oldest": by last listen. */
+    public const SORTS = ['plays' => 'Most listens', 'fewest' => 'Fewest listens', 'az' => 'A–Z', 'za' => 'Z–A', 'recent' => 'Most recent', 'oldest' => 'Oldest'];
 
     /** Artists have no picture of their own: use the cover of their most played release in the period. */
     public static function artistCover(PDO $db, int $uid, string $artistName, int $from, int $to): ?string

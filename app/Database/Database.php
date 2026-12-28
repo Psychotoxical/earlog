@@ -27,6 +27,7 @@ final class Database {
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         ]);
         self::provideMissingFunctions($db);
+        self::addFunction($db, 'sort_key', static fn(?string $s): string => self::sortKey((string)$s), 1, true);
         $db->exec('PRAGMA foreign_keys = ON');
         $db->exec('PRAGMA journal_mode = WAL');
         $db->exec('PRAGMA synchronous = NORMAL');  // safe with WAL, far fewer fsyncs per write
@@ -45,6 +46,25 @@ final class Database {
         } catch (\PDOException) {
         }
         self::addFunction($db, 'unixepoch', static fn(): int => time(), 0);
+    }
+
+    /**
+     * The key names are sorted by (A–Z in My Library, sort_key() in SQL): lower case, without accents (É and e, ç and c, æ and ae
+     * sort together), full-width letters and digits as ordinary ones, without invisible characters (a byte order mark, zero-width
+     * spaces) or leading spaces. SQLite's own NOCASE only folds A–Z, which put every accented name after Z.
+     */
+    public static function sortKey(string $s): string {
+        static $map = null;
+        if ($map === null) {
+            $map = ['æ' => 'ae', 'œ' => 'oe', 'ß' => 'ss', 'þ' => 'th', 'ĳ' => 'ij'];
+            $plain = ['a' => 'àáâãäåāăąǎ', 'c' => 'çćĉċč', 'd' => 'ďđð', 'e' => 'èéêëēĕėęě', 'g' => 'ĝğġģ', 'h' => 'ĥħ', 'i' => 'ìíîïĩīĭįıǐ',
+                'j' => 'ĵ', 'k' => 'ķ', 'l' => 'ĺļľŀł', 'n' => 'ñńņňŉ', 'o' => 'òóôõöøōŏőǒ', 'r' => 'ŕŗř', 's' => 'śŝşšș', 't' => 'ţťŧț',
+                'u' => 'ùúûüũūŭůűųǔ', 'w' => 'ŵ', 'y' => 'ýÿŷ', 'z' => 'źżž'];
+            foreach ($plain as $to => $letters) foreach (mb_str_split($letters) as $l) $map[$l] = $to;
+        }
+        $s = mb_convert_kana($s, 'as', 'UTF-8');   // full-width letters, digits and spaces as ordinary ones
+        $s = preg_replace('/[\x{FEFF}\x{200B}-\x{200D}\x{2060}]/u', '', $s) ?? $s;
+        return strtr(mb_strtolower(ltrim($s), 'UTF-8'), $map);
     }
 
     /** Make a PHP function callable from SQL on this connection: Pdo\Sqlite::createFunction() from PHP 8.4 on, PDO's own before. */

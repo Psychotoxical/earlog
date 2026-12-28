@@ -1,4 +1,8 @@
 <?php
+/**
+ * My Library (artists, releases, tracks, labels), and the plain list of Weird stats' cut-over point ($plainList). My Library has the
+ * Period and Sort menus (partials/library-tools.php: $libPeriod, $libSort); the tabs and the pager keep their choices.
+ */
 $isArtists = $kind === 'artists';
 $isTracks = $kind === 'tracks';
 $isLabels = $kind === 'labels';
@@ -16,23 +20,29 @@ else: ?>
   <div>
     <p class="eyebrow"><?= e(your_t('YOUR MUSIC')) ?></p>
     <h1><?= e(t(can_edit() ? 'My Library' : 'Library')) ?></h1>
-    <p class="muted"><?= e(your_t('Your artists, releases, tracks and labels, ranked by total plays.')) ?></p>
+    <p class="muted"><?= e(your_t('Your artists, releases, tracks and labels.')) ?></p>
   </div>
 </div>
 
 <?php
-$tabItems = ['artists' => ['/artists', t('Artists')], 'releases' => ['/releases', t('Releases')], 'tracks' => ['/tracks', t('Tracks')], 'labels' => ['/labels', t('Labels')]];
+// The choices of the Period and Sort menus, as a query string: only what differs from all time, most listens first
+$libQuery = array_filter(['period' => $libPeriod['key'] !== 'all' ? $libPeriod['key'] : null, 'from' => $libPeriod['key'] === 'custom' ? $libPeriod['fromDate'] : null,
+    'to' => $libPeriod['key'] === 'custom' ? $libPeriod['toDate'] : null, 'sort' => $libSort !== 'plays' ? $libSort : null], static fn($v): bool => $v !== null);
+$libQs = $libQuery ? '?' . http_build_query($libQuery) : '';
+$tabItems = ['artists' => ['/artists' . $libQs, t('Artists')], 'releases' => ['/releases' . $libQs, t('Releases')], 'tracks' => ['/tracks' . $libQs, t('Tracks')], 'labels' => ['/labels' . $libQs, t('Labels')]];
 $activeTab = $kind;
 $tabsLabel = t('My Library');
 require __DIR__ . '/partials/tabs.php';
 endif;
 ?>
 <?php
-$pager = static function (string $kind, int $pageNum, bool $hasNext, int $offset, int $count): string {
+$libQuery ??= [];
+$pageUrl = static fn(string $kind, int $page): string => purl('/' . $kind) . '?' . http_build_query($libQuery + ['page' => $page]);
+$pager = static function (string $kind, int $pageNum, bool $hasNext, int $offset, int $count) use ($pageUrl): string {
     if ($pageNum <= 1 && !$hasNext) return '';
     $out = '<div class="pagination"><span data-mini-page>' . e(t('Page {page} · {from}–{to}', ['page' => $pageNum, 'from' => num($offset + 1), 'to' => num($offset + $count)])) . '</span><div>';
-    if ($pageNum > 1) $out .= '<a class="button subtle small" rel="prev" title="' . e(t('Keyboard shortcut: Left arrow')) . '" href="' . e(purl('/' . $kind)) . '?page=' . ($pageNum - 1) . '">' . e(t('← Previous')) . '</a> ';
-    if ($hasNext) $out .= '<a class="button subtle small" rel="next" title="' . e(t('Keyboard shortcut: Right arrow')) . '" href="' . e(purl('/' . $kind)) . '?page=' . ($pageNum + 1) . '">' . e(t('Next →')) . '</a>';
+    if ($pageNum > 1) $out .= '<a class="button subtle small" rel="prev" title="' . e(t('Keyboard shortcut: Left arrow')) . '" href="' . e($pageUrl($kind, $pageNum - 1)) . '">' . e(t('← Previous')) . '</a> ';
+    if ($hasNext) $out .= '<a class="button subtle small" rel="next" title="' . e(t('Keyboard shortcut: Right arrow')) . '" href="' . e($pageUrl($kind, $pageNum + 1)) . '">' . e(t('Next →')) . '</a>';
 
     return $out . '</div></div>';
 };
@@ -42,8 +52,11 @@ $gridKind = $isTracks ? null : ($isArtists ? 'artist' : ($isLabels ? 'label' : '
 $covers = $gridKind !== null && list_view($gridKind) === 'covers';
 ?>
 <section class="panel">
+  <?php if (empty($plainList) && isset($libPeriod)) require __DIR__ . '/partials/library-tools.php'; ?>
   <?php if (!$rows && $pageNum > 1): ?>
-    <div class="empty-state"><strong><?= e(t('No more items')) ?></strong><p><a href="<?= e(purl('/' . $kind)) ?>"><?= e(t('Back to the first page')) ?></a></p></div>
+    <div class="empty-state"><strong><?= e(t('No more items')) ?></strong><p><a href="<?= e($pageUrl($kind, 1)) ?>"><?= e(t('Back to the first page')) ?></a></p></div>
+  <?php elseif (!$rows && isset($libPeriod) && $libPeriod['key'] !== 'all'): ?>
+    <div class="empty-state"><div class="empty-icon">◷</div><strong><?= e(t('No listens in this period.')) ?></strong></div>
   <?php elseif (!$rows): ?>
     <div class="empty-state">
       <div class="empty-icon">♫</div>
@@ -51,7 +64,6 @@ $covers = $gridKind !== null && list_view($gridKind) === 'covers';
       <p><?= e($isLabels ? your_t('Your labels appear once the releases you listened to have their labels (Settings › Metadata › Releases › Labels).') : your_t(['artists' => 'Your artists will appear once scrobbles arrive.', 'releases' => 'Your releases will appear once scrobbles arrive.', 'tracks' => 'Your tracks will appear once scrobbles arrive.'][$kind] ?? 'Your artists will appear once scrobbles arrive.')) ?></p>
     </div>
   <?php else: ?>
-    <?php if ($gridKind !== null): ?><div class="library-tools"><?php $viewKind = $gridKind; require __DIR__ . '/partials/view-menu.php'; ?></div><?php endif; ?>
     <?= $pager($kind, $pageNum, $hasNext, $offset, count($rows)) ?>
     <div class="library-grid<?= $gridKind !== null ? ' release-grid' : '' ?><?= $covers ? ' is-covers' : '' ?>"<?= $gridKind !== null ? ' data-' . $gridKind . '-grid' : '' ?>>
       <div class="library-row library-header">

@@ -1725,7 +1725,10 @@ h1 .artist-badges{gap:8px;margin-left:12px}
 .fit-wait{color:var(--muted)}
 .am-nomb{display:flex;align-items:center;gap:6px;margin-top:6px;color:var(--muted);cursor:pointer}
 .am-nomb input{margin:0}
-.library-tools{display:flex;justify-content:flex-end;margin-bottom:10px}
+.library-tools{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.library-tools > :last-child:not(.library-choices){margin-left:auto}
+.library-choices{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lib-menu-form{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0}
 .library-grid.is-covers .library-rank{position:absolute;top:8px;right:8px;z-index:2;min-width:0;padding:1px 7px;border-radius:999px;background:var(--panel);box-shadow:0 1px 4px var(--shadow);font-size:11px;font-weight:700;color:var(--text)}
 .search-section .panel-tools{display:flex;align-items:center;gap:8px}
 .pagination + .library-grid.is-covers{margin-top:18px}   /* Covers view: the pager above the grid does not touch the first covers */

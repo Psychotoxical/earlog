@@ -676,3 +676,46 @@ document.querySelectorAll('[data-scroll-end]').forEach((el) => {
     window.scrollTo({ top: window.scrollY + current.getBoundingClientRect().top - bar.offsetHeight - 12, behavior: still ? 'auto' : 'smooth' });
   });
 })();
+
+// My Library's Period and Sort menus (partials/library-tools.php): each is a GET form whose choices are submit buttons. Delegated,
+// so it keeps working when a page of the list is swapped in. "Custom range…" shows the two dates instead of sending the form.
+(function () {
+  function setOpen(menu, open) {
+    menu.classList.toggle('is-open', open);
+    var toggle = menu.querySelector('[data-lib-menu-toggle]');
+    if (toggle) toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  function closeAll(except) {
+    document.querySelectorAll('[data-lib-menu].is-open').forEach(function (m) { if (m !== except) setOpen(m, false); });
+  }
+  document.addEventListener('click', function (ev) {
+    var toggle = ev.target.closest('[data-lib-menu-toggle]');
+    if (toggle) {
+      var menu = toggle.closest('[data-lib-menu]');
+      closeAll(menu);
+      setOpen(menu, !menu.classList.contains('is-open'));
+      return;
+    }
+    var custom = ev.target.closest('[data-lib-custom-choice]');
+    if (custom) {
+      ev.preventDefault();
+      var form = custom.closest('form'), fields = form.querySelector('[data-lib-custom]');
+      closeAll();
+      if (fields) { fields.hidden = false; var from = fields.querySelector('input[name="from"]'); if (from) from.focus(); }
+      return;
+    }
+    if (!ev.target.closest('[data-lib-menu]')) closeAll();
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape') {
+      var open = document.querySelector('[data-lib-menu].is-open');
+      if (open) { setOpen(open, false); var t = open.querySelector('[data-lib-menu-toggle]'); if (t) t.focus(); }
+      return;
+    }
+    if (ev.key === 'Enter' && ev.target.matches('[data-lib-custom] input')) {
+      ev.preventDefault();
+      var go = ev.target.closest('[data-lib-custom]').querySelector('[data-lib-custom-go]');
+      if (go) go.click();
+    }
+  });
+})();

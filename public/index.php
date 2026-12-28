@@ -129,8 +129,14 @@ function timeline_cached(PDO $db, int $uid, string $period, int $pageNum): ?arra
 }
 
 /** The rows of My Library's Artists, Releases or Tracks tab ($kind: artists, releases, tracks), most played first, with their pictures and MBIDs. */
-function library_rows(PDO $db, int $uid, string $kind, int $limit, int $offset): array {
-        $rows = \App\Services\Timeline::topRows($db, $uid, 0, 4102444800, rtrim($kind, 's'), $limit, $offset);
+/** My Library's Period and Sort menus, from the query string: [sort key (Timeline::SORTS), period (Dashboard::period(), all time by default)]. */
+function library_choice(): array {
+    $sort = is_string($_GET['sort'] ?? null) && isset(\App\Services\Timeline::SORTS[$_GET['sort']]) ? $_GET['sort'] : 'plays';
+    return [$sort, \App\Services\Dashboard::period($_GET['period'] ?? 'all', $_GET['from'] ?? null, $_GET['to'] ?? null, 'all')];
+}
+
+function library_rows(PDO $db, int $uid, string $kind, int $limit, int $offset, int $from = 0, int $to = 4102444800, string $sort = 'plays'): array {
+        $rows = \App\Services\Timeline::topRows($db, $uid, $from, $to, rtrim($kind, 's'), $limit, $offset, $sort);
         if ($kind === 'releases') {
             // Various Artists, or an artist list edited by hand, replaces the single artist.
             $labels = \App\Services\Library::releaseLabels($db, $uid);
@@ -163,7 +169,7 @@ function library_rows(PDO $db, int $uid, string $kind, int $limit, int $offset):
         if ($kind === 'artists') {
             // Cover of the artist's most-played release (as on the Overview and Timeline pages).
             foreach ($rows as &$row) {
-                $row['artwork_url'] = \App\Services\Timeline::artistCover($db, $uid, (string)$row['name'], 0, 4102444800);
+                $row['artwork_url'] = \App\Services\Timeline::artistCover($db, $uid, (string)$row['name'], $from, $to);
             }
             unset($row);
         }
@@ -970,18 +976,19 @@ if ($user || $profileOwner !== null) {
         page('Listening history', 'history', compact('pageTitle', 'rows','search','pageNum','perPage','count'));
         exit;
     }
-    /* My Library's Labels tab: labels by plays (App\Services\Labels::library()), 100 a page. */
+    /* My Library's Labels tab: labels by plays or another order, over a period (App\Services\Labels::library()), 100 a page. */
     if ($method === 'GET' && $path === '/labels') {
         $kind = 'labels';
         $perPage = 100;
         $pageNum = max(1, min(1000, (int)($_GET['page'] ?? 1)));
         $offset = ($pageNum - 1) * $perPage;
-        $rows = \App\Services\ResultCache::remember($db, $uid, 'labels:' . profile_base() . ':' . $pageNum . ':' . \App\Services\Labels::dataVersion($db),
-            static fn() => \App\Services\Labels::library($db, $uid, $perPage + 1, $offset), null, true);
+        [$libSort, $libPeriod] = library_choice();
+        $rows = \App\Services\ResultCache::remember($db, $uid, 'labels:' . profile_base() . ':' . $pageNum . ':' . $libSort . ':' . $libPeriod['from'] . '-' . $libPeriod['to'] . ':' . \App\Services\Labels::dataVersion($db),
+            static fn() => \App\Services\Labels::library($db, $uid, $perPage + 1, $offset, $libPeriod['from'], $libPeriod['to'], $libSort), null, true);
         $hasNext = count($rows) > $perPage;
         $rows = array_slice($rows, 0, $perPage);
         $pageTitle = 'Labels';
-        page('My Library', 'stats', compact('pageTitle', 'kind', 'rows', 'pageNum', 'perPage', 'hasNext', 'offset'));
+        page('My Library', 'stats', compact('pageTitle', 'kind', 'rows', 'pageNum', 'perPage', 'hasNext', 'offset', 'libSort', 'libPeriod'));
         exit;
     }
     if ($method === 'GET' && in_array($path, ['/artists','/releases','/tracks'], true)) {
@@ -991,11 +998,12 @@ if ($user || $profileOwner !== null) {
         $perPage = 100;
         $pageNum = max(1, min(1000, (int)($_GET['page'] ?? 1)));
         $offset = ($pageNum - 1) * $perPage;
-        $rows = library_rows($db, $uid, $kind, $perPage + 1, $offset);
+        [$libSort, $libPeriod] = library_choice();
+        $rows = library_rows($db, $uid, $kind, $perPage + 1, $offset, $libPeriod['from'], $libPeriod['to'], $libSort);
         $hasNext = count($rows) > $perPage;
         $rows = array_slice($rows, 0, $perPage);
         $pageTitle = ucfirst($kind);
-        page('My Library', 'stats', compact('pageTitle', 'kind', 'rows', 'pageNum', 'perPage', 'hasNext', 'offset'));
+        page('My Library', 'stats', compact('pageTitle', 'kind', 'rows', 'pageNum', 'perPage', 'hasNext', 'offset', 'libSort', 'libPeriod'));
         exit;
     }
     if ($method === 'POST' && preg_match('#^/release/(\d+)/mbid$#', $path, $m)) {

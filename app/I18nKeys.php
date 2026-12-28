@@ -162,6 +162,7 @@ final class I18nKeys
             'Not found', 'Sign in', 'Create account', 'Search', 'Undo merge', 'Other'];
         foreach (\App\Services\Overviews::FRESH_BUCKETS as $en) $out[] = $en;   // Fresh or old: the bucket names
         foreach (\App\Services\Dashboard::PERIODS as $en) $out[] = $en;
+        foreach (\App\Services\Timeline::SORTS as $en) $out[] = $en;   // My Library's Sort menu
         // the Theme tab: the groups and what each colour paints
         foreach ((new \ReflectionClassConstant(\App\Services\Theme::class, 'INFO'))->getValue() as [$group, $help]) { $out[] = $group; $out[] = $help; }
         // the merge window: the texts of each kind

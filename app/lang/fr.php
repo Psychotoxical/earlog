@@ -357,10 +357,10 @@ return [
 
     // Library: My Library (stats.php) and the artist, release, track and label pages, as everyone sees them
     'YOUR MUSIC' => ['own' => 'VOTRE MUSIQUE', 'other' => 'LA MUSIQUE DE {name}', 'solo' => 'MUSIQUE'],
-    'Your artists, releases, tracks and labels, ranked by total plays.' => [
-        'own' => 'Vos artistes, albums, titres et labels, classés par nombre d\'écoutes.',
-        'other' => 'Les artistes, albums, titres et labels de {name}, classés par nombre d\'écoutes.',
-        'solo' => 'Artistes, albums, titres et labels, classés par nombre d\'écoutes.',
+    'Your artists, releases, tracks and labels.' => [
+        'own' => 'Vos artistes, albums, titres et labels.',
+        'other' => 'Les artistes, albums, titres et labels de {name}.',
+        'solo' => 'Artistes, albums, titres et labels.',
     ],
     'Page {page} · {from}–{to}' => 'Page {page} · {from}–{to}',
     'No more items' => 'Plus rien ici',
@@ -1987,4 +1987,14 @@ return [
     '{span} after the first listen' => "{span} après la première écoute",
     'Each line starts at that artist’s first listen: who caught on fastest.' => "Chaque ligne part de la première écoute de l'artiste{$nb}: qui a accroché le plus vite.",
     'Running totals on the calendar since the first listen of the artists picked.' => "Totaux cumulés sur le calendrier depuis la première écoute des artistes choisis.",
+
+    // My Library: the Sort menu and the Show button of a custom period (partials/library-tools.php)
+    'Sort' => 'Tri',
+    'Show' => 'Afficher',
+    'Most listens' => 'Le plus d\'écoutes',
+    'Fewest listens' => 'Le moins d\'écoutes',
+    'A–Z' => 'A–Z',
+    'Z–A' => 'Z–A',
+    'Most recent' => 'Écoutés récemment',
+    'Oldest' => 'Écoutés il y a longtemps',
 ];

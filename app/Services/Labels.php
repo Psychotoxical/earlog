@@ -217,11 +217,13 @@ final class Labels
      * Plays per release of the library (index only), joined to the labels their MusicBrainz release lists; a label this account merged
      * counts as the kept one, and a release listing both counts once.
      */
-    private static function playsSql(): string
+    private static function playsSql(bool $range = false): string
     {
+        $when = $range ? ' AND listened_at >= :from AND listened_at < :to' : '';   // a period of My Library (binds :from and :to)
+
         return "SELECT DISTINCT COALESCE(m.target_id, rl.label_id) AS label_id, p.release_id, p.n, p.last
                 FROM (SELECT release_id, COUNT(*) AS n, MAX(listened_at) AS last FROM listens INDEXED BY idx_listens_user_release
-                    WHERE user_id = :u AND release_id IS NOT NULL GROUP BY release_id) p
+                    WHERE user_id = :u AND release_id IS NOT NULL{$when} GROUP BY release_id) p
                 JOIN releases r ON r.id = p.release_id JOIN release_labels rl ON rl.release_mbid = r.mbid
                 LEFT JOIN merge_rules m ON m.user_id = :u AND m.kind = 'label' AND m.source_id = rl.label_id";
     }
@@ -235,16 +237,24 @@ final class Labels
     }
 
     /**
-     * My Library's Labels tab: labels by plays, most played first ($limit from $offset), each with its logo or the cover of its most
-     * played release, how many releases and artists of the library it has, and its last play.
+     * My Library's Labels tab: the labels of the listens of [$from, $to), most played first or in another order of
+     * Timeline::SORTS ($limit from $offset), each with its logo or the cover of its most played release, how many releases and
+     * artists of the library it has, and its last play.
      * @return list<array{label_id:int,name:string,mbid:string,plays:int,last_played:int,releases:int,artists:int,artwork_url:?string,is_logo:bool}>
      */
-    public static function library(PDO $db, int $uid, int $limit, int $offset): array
+    public static function library(PDO $db, int $uid, int $limit, int $offset, int $from = 0, int $to = 4102444800, string $sort = 'plays'): array
     {
+        $order = ['plays' => 'plays DESC, l.name', 'fewest' => 'plays ASC, l.name', 'az' => 'sort_key(l.name) ASC, l.name', 'za' => 'sort_key(l.name) DESC, l.name',
+            'recent' => 'last_played DESC, l.name', 'oldest' => 'last_played ASC, l.name'][$sort] ?? 'plays DESC, l.name';
+        $range = $from > 0 || $to < 4102444800;
         $q = $db->prepare('SELECT x.label_id, SUM(x.n) AS plays, MAX(x.last) AS last_played, COUNT(DISTINCT x.release_id) AS releases, l.name, l.mbid, l.logo_hash
-                           FROM (' . self::playsSql() . ') x JOIN labels l ON l.id = x.label_id
-                           GROUP BY x.label_id ORDER BY plays DESC, l.name LIMIT :lim OFFSET :off');
+                           FROM (' . self::playsSql($range) . ') x JOIN labels l ON l.id = x.label_id
+                           GROUP BY x.label_id ORDER BY ' . $order . ', x.label_id LIMIT :lim OFFSET :off');
         $q->bindValue(':u', $uid, PDO::PARAM_INT);
+        if ($range) {
+            $q->bindValue(':from', $from, PDO::PARAM_INT);
+            $q->bindValue(':to', $to, PDO::PARAM_INT);
+        }
         $q->bindValue(':lim', $limit, PDO::PARAM_INT);
         $q->bindValue(':off', $offset, PDO::PARAM_INT);
         $q->execute();
@@ -253,8 +263,8 @@ final class Labels
         $ids = implode(',', array_map(static fn(array $r): int => (int)$r['label_id'], $rows));
         // Per label: its most played release (for the cover when it has no logo) and how many artists the listens were scrobbled under.
         $top = []; $artists = [];
-        $q = $db->prepare('SELECT label_id, release_id, n FROM (' . self::playsSql() . ') WHERE label_id IN (' . $ids . ') ORDER BY n DESC');
-        $q->execute([':u' => $uid]);
+        $q = $db->prepare('SELECT label_id, release_id, n FROM (' . self::playsSql($range) . ') WHERE label_id IN (' . $ids . ') ORDER BY n DESC');
+        $q->execute([':u' => $uid] + ($range ? [':from' => $from, ':to' => $to] : []));
         foreach ($q->fetchAll() as $r) $top[(int)$r['label_id']] ??= (int)$r['release_id'];
         // The artists of each release first (one read of the release index), then the labels: joining listens straight to the labels
         // made SQLite read every listen once per label of the page (3 s instead of 0.5).

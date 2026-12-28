@@ -86,9 +86,14 @@ Every page of an account lives under its profile: `/u/<username>/` (the overview
   first 12 (tracks: 20) with a **Show all N** link after its title (`&type=artists|releases|tracks`, 100 per page). Artists and releases each have a
   **List** / **Covers** menu. The heading links to the **matching listens** (`&type=listens`, 30 per page): every listen matching an
   artist, track or release, which can be selected and deleted. `/history` without a search goes to `/today.html`.
-- **My Library**: Artists, Releases, Tracks and Labels as tabs, each ranked by number of plays. A label counts the plays of the
+- **My Library**: Artists, Releases, Tracks and Labels as tabs, most played first. A label counts the plays of the
   releases whose MusicBrainz release lists it, and shows its logo (else the cover of its most played release) and how many releases
-  and artists it has (`/labels`, `App\Services\Labels::library()`). Each tab, and its Overview card, has its own colour from the
+  and artists it has (`/labels`, `App\Services\Labels::library()`). Above each tab, a **Period** menu (the periods of the
+  Overview's Top artists, custom dates included: `?period=`, `&from=`, `&to=`) counts only the plays inside it, and a **Sort** menu
+  orders the list by most or fewest listens, A–Z, Z–A (the name you set, else the stored one; accented letters sort with their plain letter, full-width letters as
+  ordinary ones: `Database::sortKey()`, `sort_key()` in SQL), or by last listen, most recent or
+  oldest first (`?sort=plays|fewest|az|za|recent|oldest`, `App\Services\Timeline::SORTS`; `views/partials/library-tools.php`).
+  The tabs and the Previous / Next links keep both choices. Each tab, and its Overview card, has its own colour from the
   theme (`--green`, `--warn`, `--milestone`, `--error`). Artists, Releases and Labels have a **List** /
   **Covers** menu; in Covers, the rank sits on the cover, the MusicBrainz icon comes before the name (releases: before the title and
   before the artist) and the plays read "N plays"; in List, the icon has a narrow column before the plays.
