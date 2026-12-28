@@ -719,3 +719,18 @@ document.querySelectorAll('[data-scroll-end]').forEach((el) => {
     }
   });
 })();
+
+// "earlog x.y.z is out" (layout.php): opens the release notes window (partials/release-modal.php) instead of the release page.
+(function () {
+  var link = document.querySelector('[data-release-open]');
+  var dialog = document.getElementById('releaseModal');
+  if (!link || !dialog || typeof dialog.showModal !== 'function') return;
+  link.addEventListener('click', function (event) {
+    event.preventDefault();
+    dialog.showModal();
+    var notes = dialog.querySelector('.release-notes');
+    if (notes) notes.scrollTop = 0;
+  });
+  dialog.querySelector('[data-release-close]').addEventListener('click', function () { dialog.close(); });
+  dialog.addEventListener('click', function (event) { if (event.target === dialog) dialog.close(); });   // a click outside the window closes it
+})();

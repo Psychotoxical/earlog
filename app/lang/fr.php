@@ -1997,4 +1997,9 @@ return [
     'Z–A' => 'Z–A',
     'Most recent' => 'Écoutés récemment',
     'Oldest' => 'Écoutés il y a longtemps',
+
+    // The release notes window of the new version button (partials/release-modal.php)
+    'Released {date} · you have v{version}' => 'Publiée le {date} · vous avez la v{version}',
+    'You have v{version}' => 'Vous avez la v{version}',
+    'View on GitHub' => 'Voir sur GitHub',
 ];

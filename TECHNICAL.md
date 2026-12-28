@@ -638,10 +638,14 @@ With Docker: back up, then `docker compose pull` and `docker compose up -d` (bui
 `docker compose up -d --build`). The version you run is shown at the bottom of the sidebar and by `/health`.
 
 **New version notice.** Once a day at most, the server asks GitHub for the latest release of the repository of `EARLOG_SOURCE_URL`
-(`App\Services\UpdateCheck`; only the User-Agent `Earlog/<version>` is sent) and keeps the answer in `storage/cache/update-check.json`.
+(`App\Services\UpdateCheck`; only the User-Agent `Earlog/<version>` is sent) and keeps the answer, with the release notes, in
+`storage/cache/update-check.json`.
 The question is asked after the page has been sent where PHP allows it (PHP-FPM, LiteSpeed); elsewhere it is asked during one page a day,
 for 4 seconds at most. When the release is newer than the running version, signed-in accounts see an **earlog x.y.z is out** button
-above the version, linking to the release notes. A source address that is not on GitHub means no question. `EARLOG_UPDATE_CHECK=0`
+above the version. It opens the release notes in a window (`views/partials/release-modal.php`): the Markdown GitHub gave, shown
+as HTML by `UpdateCheck::notesHtml()` (titles, lists, bold, code, https links; any HTML of the notes is escaped), with a link to
+the release page. The notes are saved with the answer, so the window asks GitHub nothing; without them, or without JavaScript,
+the button opens the release page. A source address that is not on GitHub means no question. `EARLOG_UPDATE_CHECK=0`
 switches it off.
 
 ## The library model
