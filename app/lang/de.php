@@ -348,7 +348,7 @@ return [
     'Distinct labels' => 'Verschiedene Labels',
     'This month\'s listens' => 'Wiedergaben in diesem Monat',
     'This month' => 'Dieser Monat',
-    '{n} vs last month at this point' => '{n} zum selben Tag im Vormonat',
+    '{n} vs last month at this point' => '{n} ggü. Vormonat',
     'This streak on the Pixel grid' => 'Diese Serie im Pixelraster',
     'The longest streak on the Pixel grid' => 'Die längste Serie im Pixelraster',
     'Listening streak' => 'Hörserie',
@@ -1044,7 +1044,7 @@ return [
 
     // views/partials/milestones.php
     'Milestones' => 'Meilensteine',
-    'The listen that crossed every {n}' => 'Die Wiedergabe, mit der jeweils {n} mehr voll waren',
+    'The listen that crossed every {n}' => 'Alle {n} Wiedergaben ein Meilenstein',
     'No milestone reached yet.' => 'Noch kein Meilenstein erreicht.',
 
     // views/partials/move-listens-modal.php
@@ -1323,7 +1323,7 @@ return [
     'Finds the MusicBrainz release of releases without one: from the scrobbles first, then by search. What it cannot find goes to Unmatched; uncertain matches go to To review.' => 'Findet das MusicBrainz-Release zu Alben ohne MBID: zuerst aus den Scrobbles, dann per Suche. Nicht Gefundenes kommt nach „Ohne Treffer“, unsichere Treffer kommen nach „Zu prüfen“.',
     '{n} of {total} with MBID' => '{n} von {total} mit MBID',
     '{n} without' => '{n} ohne',
-    '{n} to look up with “Run”' => '{n} offen für „Starten“',
+    '{n} to look up with “Run”' => '{n} zum Nachschlagen mit „Starten“',
     '{n} to review' => '{n} zu prüfen',
     'Run' => 'Starten',
     'Resume' => 'Fortsetzen',
@@ -1775,7 +1775,7 @@ return [
     'To review' => 'Zu prüfen',
     'From releases' => 'Aus Alben',
     'Commons' => 'Commons',
-    'to look up with “Run”' => 'offen für „Starten“',
+    'to look up with “Run”' => 'zum Nachschlagen mit „Starten“',
     'not found' => 'nicht gefunden',
     'to fetch with “Run”' => 'zu laden mit „Starten“',
     'failed' => 'fehlgeschlagen',
